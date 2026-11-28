@@ -1,5 +1,10 @@
 # Changelog — Android app
 
+## 1.8.1 — 2026-11-28
+
+### Fixed
+- The app no longer closes when leaving a note with the back button or gesture after typing and closing the keyboard.
+
 ## 1.8.0 — 2026-11-28
 
 ### Changed
