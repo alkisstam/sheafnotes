@@ -1,5 +1,21 @@
 # Changelog — Android app
 
+## 1.8.0 — 2026-11-28
+
+### Changed
+- A new Material 3 Expressive look: fuller colours from the app's palette, buttons that change shape when pressed or switched on, and spring-based motion throughout.
+- The + button opens its actions as a menu and turns into a round ×.
+- The grid/list button in the notes list is a toggle; Theme, Fonts and Colours in Settings are rows of connected buttons.
+- Select ticks, reminder and to-do ticks, and the picked day in Today change shape when set.
+- Pull to refresh shows a shape-changing loading indicator.
+- On wide screens and in landscape, the sidebar stays open beside the notes list.
+- Holding the back gesture shrinks the note, reminder, Settings, Trash and server screens before they close.
+- Lists animate notes and tasks as they are added, removed or moved; a ticked task glides into Completed; tags and sections fold open and closed.
+- With the system's Remove animations setting on, changes happen at once.
+
+### Added
+- Settings → Appearance → Colours can use the wallpaper's colours (Android 12 and later).
+
 ## 1.7.0 — 2026-11-25
 
 ### Added
