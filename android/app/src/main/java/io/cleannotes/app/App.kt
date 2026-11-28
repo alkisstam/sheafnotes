@@ -31,6 +31,7 @@ class App : Application() {
     val ui by lazy { getSharedPreferences("ui", MODE_PRIVATE) }
     val theme by lazy { MutableStateFlow(ui.getString("theme", "system")!!) }
     val webFonts by lazy { MutableStateFlow(ui.getBoolean("webFonts", true)) }
+    val wallpaperColors by lazy { MutableStateFlow(ui.getBoolean("wallpaperColors", false)) }
 
     fun setTheme(value: String) {
         ui.edit { putString("theme", value) }
@@ -40,6 +41,11 @@ class App : Application() {
     fun setWebFonts(value: Boolean) {
         ui.edit { putBoolean("webFonts", value) }
         webFonts.value = value
+    }
+
+    fun setWallpaperColors(value: Boolean) {
+        ui.edit { putBoolean("wallpaperColors", value) }
+        wallpaperColors.value = value
     }
     /** Outlives screens, so a save started as a note closes still finishes. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

@@ -1,5 +1,7 @@
 package io.cleannotes.app
 
+import android.os.Build
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,11 +42,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
     val theme by app.theme.collectAsState()
     val webFonts by app.webFonts.collectAsState()
+    val wallpaper by app.wallpaperColors.collectAsState()
     val paired by app.sync.paired.collectAsState()
     val syncedAt by app.sync.syncedAt.collectAsState()
     val scope = rememberCoroutineScope()
@@ -125,6 +126,12 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
                 Text("Fonts", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
                 Choice("Web fonts, as on the web app", webFonts) { app.setWebFonts(true) }
                 Choice("This phone's fonts", !webFonts) { app.setWebFonts(false) }
+                // Wallpaper colours exist from Android 12.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Text("Colours", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
+                    Choice("Sheaf colours", !wallpaper) { app.setWallpaperColors(false) }
+                    Choice("Wallpaper colours", wallpaper) { app.setWallpaperColors(true) }
+                }
             }
             Section("Sync") {
                 if (paired) {

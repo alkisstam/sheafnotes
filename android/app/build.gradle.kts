@@ -49,6 +49,11 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
+        // Opted in once here instead of per file; the Expressive APIs still marked experimental are LoadingIndicator and MaterialShapes.
+        freeCompilerArgs += listOf(
+            "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
+            "-opt-in=androidx.compose.material3.ExperimentalMaterial3ExpressiveApi",
+        )
     }
 
     buildFeatures {
@@ -63,6 +68,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
+    implementation(libs.androidx.ui.tooling.preview)
+    debugImplementation(libs.androidx.ui.tooling)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.core)
     implementation(libs.androidx.room.runtime)

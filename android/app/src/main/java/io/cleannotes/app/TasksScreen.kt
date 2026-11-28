@@ -35,7 +35,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -187,7 +186,6 @@ fun rememberReminderPermission(): () -> Unit {
 }
 
 /** Picks a due date and an optional reminder time on it; Clear removes both. With [onAddReminder], the reminder row hands off to the reminder page instead. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DueDialog(initial: String?, initialRemind: String?, onDone: (String?, String?) -> Unit, onDismiss: () -> Unit, onAddReminder: ((day: String?) -> Unit)? = null) {
     val state = rememberDatePickerState(initialSelectedDateMillis = initial?.let(::keyToMillis))

@@ -51,7 +51,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.RadioButton
@@ -83,7 +82,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 /** `pdf` is the web's PdfTarget as JSON text: {fileId, page?, query?}. */
 fun NoteScreen(
@@ -258,7 +257,7 @@ fun NoteMenu(
     // A long press in the list opens it in the middle of the screen; the note page's ⋮ drops it from the corner.
     if (centered) {
         if (expanded) Dialog(onDismiss) {
-            Surface(shape = MenuShape, color = MaterialTheme.colorScheme.background) {
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.width(IntrinsicSize.Max).widthIn(min = 240.dp).padding(vertical = 8.dp)) { items() }
             }
         }

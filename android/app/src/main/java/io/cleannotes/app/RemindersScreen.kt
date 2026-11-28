@@ -253,7 +253,7 @@ fun ReminderMenu(app: App, r: ReminderItem, onDismiss: () -> Unit) {
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     ) else Dialog(onDismiss) {
-        Surface(shape = MenuShape, color = MaterialTheme.colorScheme.background) {
+        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.background) {
             Column(Modifier.width(IntrinsicSize.Max).widthIn(min = 240.dp).padding(vertical = 8.dp)) {
                 MenuItem(if (r.done) "Restore" else "Complete", { onDismiss(); app.scope.launch { complete(app, r, !r.done) } }, R.drawable.ic_circle_check)
                 // To-dos have no favorite flag of their own.
