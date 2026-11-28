@@ -103,7 +103,8 @@ fun NoteScreen(
     var adding by remember { mutableStateOf(false) }
     // Queued behind the page's last save, so an empty check sees what was typed.
     val discard = { app.enqueue { app.discardIfEmpty(id) } }
-    val back = { if (view.imageOpen) view.closeViewer() else if (view.pdfOpen) view.closePdf() else view.flush { discard(); onClose() } }
+    // A focused WebView leaving during the note's exit transition re-enters Compose measure and crashes ("layout state is not idle").
+    val back = { if (view.imageOpen) view.closeViewer() else if (view.pdfOpen) view.closePdf() else { view.web?.clearFocus(); view.flush { discard(); onClose() } } }
     val viewing = view.pdfOpen || view.imageOpen
     val context = LocalContext.current
     val dark = LocalDark.current
