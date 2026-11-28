@@ -1,5 +1,22 @@
 package io.cleannotes.app
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.Wallpapers
+
 import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -270,15 +287,41 @@ private suspend fun complete(app: App, r: ReminderItem, done: Boolean) =
     if (r.taskId != null) app.setTaskAttrs(r.noteId, r.taskId, mapOf("checked" to done))
     else setDone(app, r.noteId, r.kind == "reminder", done)
 
-/** A circle, ticked when [on]. */
+/** A circle that morphs into a filled cookie with a tick when [on]. */
 @Composable
-fun RoundTick(on: Boolean, label: String, onClick: () -> Unit) = IconButton(onClick = onClick) {
-    if (on) Icon(painterResource(R.drawable.ic_circle_check), label, tint = MaterialTheme.colorScheme.primary)
-    else Surface(
-        Modifier.size(20.dp).semantics { contentDescription = label }, shape = CircleShape, color = Color.Transparent,
-        border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
-    ) {}
+fun RoundTick(on: Boolean, label: String, onClick: () -> Unit) = IconButton(onClick = onClick, Modifier.semantics { contentDescription = label }) {
+    val motion = MaterialTheme.motionScheme
+    val c = MaterialTheme.colorScheme
+    val morph = animateFloatAsState(if (on) 1f else 0f, motion.fastSpatialSpec(), label = "roundTick")
+    val fill = animateColorAsState(if (on) c.primary else Color.Transparent, motion.fastEffectsSpec(), label = "roundTickFill")
+    val edge = animateColorAsState(if (on) c.primary else c.outline, motion.fastEffectsSpec(), label = "roundTickEdge")
+    Box(
+        Modifier.size(22.dp).drawBehind {
+            drawMorph(TickMorph, morph.value, fill.value)
+            drawMorph(TickMorph, morph.value, edge.value, Stroke(2.dp.toPx()))
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedVisibility(on, enter = scaleIn(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()), exit = scaleOut(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())) {
+            Icon(Icons.Default.Check, null, Modifier.size(15.dp), tint = c.onPrimary)
+        }
+    }
 }
+
+@Composable
+private fun TicksSample() = Surface { Row(Modifier.padding(8.dp)) { RoundTick(false, "Off") {}; RoundTick(true, "On") {} } }
+
+@Preview(name = "RoundTick light")
+@Composable
+private fun TicksLight() = SheafTheme(dark = false) { TicksSample() }
+
+@Preview(name = "RoundTick dark")
+@Composable
+private fun TicksDark() = SheafTheme(dark = true) { TicksSample() }
+
+@Preview(name = "RoundTick dynamic", wallpaper = Wallpapers.YELLOW_DOMINATED_EXAMPLE)
+@Composable
+private fun TicksDynamic() = SheafTheme(dark = false, wallpaper = true) { TicksSample() }
 
 /** A note made with Add reminder goes to the Trash; other notes and to-dos only lose their reminder. */
 private suspend fun deleteReminder(app: App, r: ReminderItem) = when {

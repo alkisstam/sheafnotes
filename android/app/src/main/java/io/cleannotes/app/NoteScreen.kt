@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.RadioButton
@@ -145,16 +146,16 @@ fun NoteScreen(
                                 view.flush { app.scope.launch { app.dailyNote(addDays(date, days)).let { withContext(Dispatchers.Main) { onOpenNote(it) } } } }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { go(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous day") }
-                                IconButton(onClick = { go(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next day") }
+                                IconButton(onClick = { go(-1) }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous day") }
+                                IconButton(onClick = { go(1) }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next day") }
                             }
                         }
                     },
-                    navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                    navigationIcon = { IconButton(onClick = back, shapes = IconButtonDefaults.shapes()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                     actions = {
-                        IconButton(onClick = view::undo, enabled = view.canUndo) { Icon(painterResource(R.drawable.ic_undo), "Undo", Modifier.size(22.dp)) }
-                        IconButton(onClick = view::redo, enabled = view.canRedo) { Icon(painterResource(R.drawable.ic_redo), "Redo", Modifier.size(22.dp)) }
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "More") }
+                        IconButton(onClick = view::undo, enabled = view.canUndo, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_undo), "Undo", Modifier.size(22.dp)) }
+                        IconButton(onClick = view::redo, enabled = view.canRedo, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_redo), "Redo", Modifier.size(22.dp)) }
+                        IconButton(onClick = { menu = true }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Default.MoreVert, "More") }
                         note?.let { n -> NoteMenu(app, n, live, menu, { menu = false }, view::flush, onClose, onRemindNote, onLinkNote = view::startLink, onExport = view::export, onShare = { f -> view.flush { shareNotes(app, context, listOf(id), f) } }) }
                     },
                 )

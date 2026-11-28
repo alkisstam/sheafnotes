@@ -1,5 +1,22 @@
 package io.cleannotes.app
 
+import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
+import androidx.compose.material3.FloatingActionButtonMenuScope
+import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.material3.ripple
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.Wallpapers
+
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.draw.rotate
@@ -44,6 +61,7 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -96,6 +114,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.PermanentNavigationDrawer
+import androidx.compose.material3.PermanentDrawerSheet
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -219,10 +241,10 @@ fun NoteList(
     BackHandler(searching && !drawer.isOpen) { closeSearch() }
     BackHandler(selecting && !drawer.isOpen) { selected = null }
     BackHandler(fabOpen && !drawer.isOpen) { fabOpen = false }
-    ModalNavigationDrawer(
-        drawerState = drawer,
-        drawerContent = {
-            ModalDrawerSheet {
+    // Wide screens keep the sidebar open beside the list, as the web does; phones slide it in.
+    val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 840.dp
+    val sheet: @Composable () -> Unit = {
+            run {
                 // Same order, icons (Lucide) and counts as the web's sidebar.
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
                     val pick = { key: String -> onView(key); scope.launch { drawer.close() } }
@@ -293,8 +315,8 @@ fun NoteList(
                     Item("Settings", R.drawable.ic_settings_2, "settings")
                 }
             }
-        },
-    ) {
+    }
+    val body: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize()) {
             Scaffold(
                 topBar = {
@@ -342,7 +364,7 @@ fun NoteList(
                         navigationIcon = {
                             if (selecting) IconButton(onClick = { selected = null }) { Icon(Icons.Default.Close, "Leave select mode") }
                             else if (searching) IconButton(onClick = closeSearch) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Close search") }
-                            else IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, "Notebooks") }
+                            else if (!wide) IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, "Notebooks") }
                         },
                         actions = {
                             if (selecting) {
@@ -356,16 +378,18 @@ fun NoteList(
                             }
                             val layout = view !in listOf("daily", "tasks", "reminders", "pdfs")
                             val n = if (layout) 4 else 2
-                            Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) { CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                            FilledTonalIconButton(onClick = { searching = true }, connectedShapes(0, n)) { Icon(Icons.Default.Search, "Search") }
-                            if (layout) FilledTonalIconButton(onClick = {
-                                grid = !grid
+                            // 48dp wide, so with the 48dp touch height each button keeps a full touch target without gaps between them.
+                            val wide = Modifier.size(48.dp, 40.dp)
+                            Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                            FilledTonalIconButton(onClick = { searching = true }, connectedShapes(0, n), wide) { Icon(Icons.Default.Search, "Search") }
+                            if (layout) FilledTonalIconToggleButton(grid, {
+                                grid = it
                                 ui.edit { putBoolean("grid", grid) }
-                            }, connectedShapes(1, n)) {
-                                Icon(painterResource(if (grid) R.drawable.ic_list else R.drawable.ic_layout_grid), if (grid) "List view" else "Grid view", Modifier.size(22.dp))
+                            }, connectedToggleShapes(1, n), wide) {
+                                Icon(painterResource(R.drawable.ic_layout_grid), "Grid view", Modifier.size(22.dp))
                             }
                             if (layout) Box {
-                                FilledTonalIconButton(onClick = { sorting = true }, connectedShapes(2, n)) { Icon(painterResource(R.drawable.ic_arrow_down_up), "Sort by", Modifier.size(22.dp)) }
+                                FilledTonalIconButton(onClick = { sorting = true }, connectedShapes(2, n), wide) { Icon(painterResource(R.drawable.ic_arrow_down_up), "Sort by", Modifier.size(22.dp)) }
                                 Menu(sorting, { sorting = false }) {
                                     listOf(Triple("updated", "Last edited", R.drawable.ic_clock), Triple("created", "Date created", R.drawable.ic_calendar_plus), Triple("title", "Title", R.drawable.ic_arrow_down_a_z)).forEach { (key, label, icon) ->
                                         MenuItem(label, {
@@ -377,7 +401,7 @@ fun NoteList(
                                 }
                             }
                             Box {
-                            FilledTonalIconButton(onClick = { menu = true }, connectedShapes(n - 1, n)) { Icon(Icons.Default.MoreVert, "More") }
+                            FilledTonalIconButton(onClick = { menu = true }, connectedShapes(n - 1, n), wide) { Icon(Icons.Default.MoreVert, "More") }
                             Menu(menu, { menu = false }) {
                                 if (tag != null) {
                                     MenuItem("Rename tag", { menu = false; renamingTag = true }, R.drawable.ic_pencil)
@@ -391,13 +415,16 @@ fun NoteList(
                                 MenuItem("Settings", { menu = false; onView("settings") }, R.drawable.ic_settings_2)
                             }
                             }
-                            } }
+                            }
                         },
                     )
                 },
                 snackbarHost = { SnackbarHost(snackbar) },
             ) { pad ->
-                PullToRefreshBox(syncing, onSync, Modifier.padding(pad).fillMaxSize()) {
+                val pull = rememberPullToRefreshState()
+                PullToRefreshBox(syncing, onSync, Modifier.padding(pad).fillMaxSize(), state = pull, indicator = {
+                    PullToRefreshDefaults.LoadingIndicator(pull, syncing, Modifier.align(Alignment.TopCenter))
+                }) {
                     // Searching covers every view, as on the web.
                     if (query.isNotBlank()) SearchBody(app, all, query, onOpen, onOpenPdf)
                     else if (view == "daily") DailyBody(app, all, colors, dailyDay, onOpen, onEditReminder, onEditTask, onRemindNote)
@@ -452,7 +479,10 @@ fun NoteList(
                                             drawRect(c, Offset((k * 12 + 4).dp.toPx(), 0f), Size(3.dp.toPx(), bottom))
                                         }
                                     }.padding(start = (depth * 12).dp)) {
-                                        Surface(Modifier.noteBounds("${note.id}|list", 16.dp), shape = RoundedCornerShape(16.dp), color = bg ?: MaterialTheme.colorScheme.surfaceContainer) {
+                                        val on = selecting && note.id in selected.orEmpty()
+                                        val corner by animateDpAsState(if (on) 28.dp else 16.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "cardCorner")
+                                        val fill by animateColorAsState(if (on) MaterialTheme.colorScheme.secondaryContainer else bg ?: MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.motionScheme.fastEffectsSpec(), label = "cardFill")
+                                        Surface(Modifier.noteBounds("${note.id}|list", 16.dp), shape = RoundedCornerShape(corner), color = fill) {
                                             Column(Modifier.fillMaxWidth().combinedClickable(onClick = { if (selecting) toggleSelected(note.id) else { from.value = "${note.id}|list"; onOpen(note.id) } }, onLongClick = {
                                                 if (!selecting) {
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -486,7 +516,9 @@ fun NoteList(
                                 rails.forEachIndexed { k, c -> drawRect(c, Offset((k * 20 + 10).dp.toPx(), 0f), Size(3.dp.toPx(), size.height)) }
                             }.padding(start = (depth * 20).dp)) {
                             Box {
-                            Column(Modifier.fillMaxWidth().noteBounds("${note.id}|list", 0.dp).background(bg ?: Color.Transparent).combinedClickable(onClick = { if (selecting) toggleSelected(note.id) else { from.value = "${note.id}|list"; onOpen(note.id) } }, onLongClick = {
+                            val on = selecting && note.id in selected.orEmpty()
+                            val fill by animateColorAsState(if (on) MaterialTheme.colorScheme.secondaryContainer else bg ?: Color.Transparent, MaterialTheme.motionScheme.fastEffectsSpec(), label = "rowFill")
+                            Column(Modifier.fillMaxWidth().noteBounds("${note.id}|list", 0.dp).drawBehind { drawRect(fill) }.combinedClickable(onClick = { if (selecting) toggleSelected(note.id) else { from.value = "${note.id}|list"; onOpen(note.id) } }, onLongClick = {
                                 if (!selecting) {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     pressed = true
@@ -579,6 +611,8 @@ fun NoteList(
             }
         }
     }
+    if (wide) PermanentNavigationDrawer({ PermanentDrawerSheet(Modifier.width(300.dp)) { sheet() } }) { body() }
+    else ModalNavigationDrawer({ ModalDrawerSheet { sheet() } }, drawerState = drawer) { body() }
 
     bulkFormat?.let { mode ->
         val noun = if (pickedIds.size == 1) "note" else "${pickedIds.size} notes"
@@ -682,24 +716,40 @@ fun NoteList(
 private val PILL_ROOM = 112.dp
 
 @Composable
-fun BoxScope.Tick(on: Boolean) = Box(
-    Modifier.align(Alignment.TopEnd).padding(12.dp).size(22.dp).clip(CircleShape)
-        .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
-        .border(1.5.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape),
-    contentAlignment = Alignment.Center,
-) {
-    if (on) Icon(Icons.Default.Check, "Selected", Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onPrimary)
+fun BoxScope.Tick(on: Boolean) {
+    val motion = MaterialTheme.motionScheme
+    val c = MaterialTheme.colorScheme
+    val morph = animateFloatAsState(if (on) 1f else 0f, motion.fastSpatialSpec(), label = "tickShape")
+    val fill = animateColorAsState(if (on) c.primary else c.surface, motion.fastEffectsSpec(), label = "tickFill")
+    val edge = animateColorAsState(if (on) c.primary else c.outline, motion.fastEffectsSpec(), label = "tickEdge")
+    // Read in the draw phase, so the morph redraws without recomposing.
+    Box(
+        Modifier.align(Alignment.TopEnd).padding(12.dp).size(22.dp).drawBehind {
+            drawMorph(TickMorph, morph.value, fill.value)
+            drawMorph(TickMorph, morph.value, edge.value, Stroke(1.5.dp.toPx()))
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedVisibility(on, enter = scaleIn(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()), exit = scaleOut(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())) {
+            Icon(Icons.Default.Check, "Selected", Modifier.size(15.dp), tint = c.onPrimary)
+        }
+    }
 }
 
-/** `icon` null is the three dots. */
+/** `icon` null is the three dots. Squeezes its corners while pressed. */
 @Composable
-fun androidx.compose.foundation.layout.RowScope.PillAction(label: String, icon: Int?, enabled: Boolean, onClick: () -> Unit) = Column(
-    Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(enabled = enabled, onClick = onClick).alpha(if (enabled) 1f else .38f).padding(vertical = 6.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(4.dp),
-) {
-    if (icon != null) Icon(painterResource(icon), null, Modifier.size(24.dp)) else Icon(Icons.Default.MoreVert, null, Modifier.size(24.dp))
-    Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+fun androidx.compose.foundation.layout.RowScope.PillAction(label: String, icon: Int?, enabled: Boolean, onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val corner by animateDpAsState(if (pressed) 10.dp else 20.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "pillCorner")
+    Column(
+        Modifier.weight(1f).clip(RoundedCornerShape(corner)).clickable(press, ripple(), enabled = enabled, onClick = onClick).alpha(if (enabled) 1f else .38f).padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (icon != null) Icon(painterResource(icon), null, Modifier.size(24.dp)) else Icon(Icons.Default.MoreVert, null, Modifier.size(24.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+    }
 }
 
 /** One color per ancestor, outermost first; a parent without a color gets `neutral`. */
@@ -758,42 +808,59 @@ fun listFor(view: String, notes: List<NoteRow>, today: String = dateKey()): List
 
 /** Dims the screen under an open + menu; a tap on it closes the menu. */
 @Composable
-fun FabScrim(open: Boolean, onClose: () -> Unit) = AnimatedVisibility(open, enter = fadeIn(), exit = fadeOut()) {
+fun FabScrim(open: Boolean, onClose: () -> Unit) = AnimatedVisibility(open, enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()), exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec())) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = .4f)).clickable(interactionSource = null, indication = null, onClick = onClose))
 }
 
-/** A + button that turns into × and unfolds [actions] above it. */
+/** A + button that morphs into a round × and unfolds [actions] above it. */
 @Composable
-fun MorphFab(open: Boolean, onOpen: (Boolean) -> Unit, modifier: Modifier = Modifier, actions: @Composable () -> Unit) {
-    val turn by animateFloatAsState(if (open) 135f else 0f, label = "fabTurn")
-    val corner by animateDpAsState(if (open) 28.dp else 16.dp, label = "fabCorner")
-    val fill by animateColorAsState(if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer, label = "fabFill")
-    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        AnimatedVisibility(
-            open,
-            enter = fadeIn() + expandVertically(expandFrom = Alignment.Bottom) + scaleIn(transformOrigin = TransformOrigin(1f, 1f)),
-            exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Bottom) + scaleOut(transformOrigin = TransformOrigin(1f, 1f)),
-        ) {
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) { actions() }
+fun MorphFab(open: Boolean, onOpen: (Boolean) -> Unit, modifier: Modifier = Modifier, actions: @Composable FloatingActionButtonMenuScope.() -> Unit) =
+    FloatingActionButtonMenu(open, button = {
+        ToggleFloatingActionButton(open, onOpen, modifier.semantics { stateDescription = if (open) "Expanded" else "Collapsed" }) {
+            Icon(Icons.Default.Add, "Add", Modifier.graphicsLayer { rotationZ = 135f * checkedProgress })
         }
-        FloatingActionButton(
-            onClick = { onOpen(!open) },
-            modifier = modifier,
-            shape = RoundedCornerShape(corner),
-            containerColor = fill,
-            contentColor = if (open) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
-        ) { Icon(Icons.Default.Add, if (open) "Close" else "Add", Modifier.rotate(turn)) }
+    }, content = actions)
+
+/** One action of the expanded + button. */
+@Composable
+fun FloatingActionButtonMenuScope.FabAction(label: String, icon: Int, onClick: () -> Unit) =
+    FloatingActionButtonMenuItem(onClick, text = { Text(label) }, icon = { Icon(painterResource(icon), null, Modifier.size(20.dp)) })
+
+@Composable
+private fun ListPartsSample() = Surface {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+            val wide = Modifier.size(48.dp, 40.dp)
+            FilledTonalIconButton(onClick = {}, connectedShapes(0, 3), wide) { Icon(Icons.Default.Search, "Search") }
+            FilledTonalIconToggleButton(true, {}, connectedToggleShapes(1, 3), wide) { Icon(painterResource(R.drawable.ic_layout_grid), "Grid view", Modifier.size(22.dp)) }
+            FilledTonalIconButton(onClick = {}, connectedShapes(2, 3), wide) { Icon(Icons.Default.MoreVert, "More") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.size(48.dp)) { Tick(false) }
+            Box(Modifier.size(48.dp)) { Tick(true) }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            PillAction("Move", R.drawable.ic_folder_input, true) {}
+            PillAction("Pin", R.drawable.ic_pin, false) {}
+            PillAction("More", null, true) {}
+        }
+        Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.BottomEnd) {
+            MorphFab(true, {}) {
+                FabAction("New note", R.drawable.ic_square_pen) {}
+                FabAction("Add reminder", R.drawable.ic_bell) {}
+            }
+        }
     }
 }
 
-/** One action of the expanded + button: its label beside a small button, both tappable. */
+@Preview(name = "List parts light")
 @Composable
-fun FabAction(label: String, icon: Int, onClick: () -> Unit) =
-    Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(onClick = onClick, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 3.dp) {
-            Text(label, Modifier.padding(16.dp, 8.dp), style = MaterialTheme.typography.labelLarge)
-        }
-        SmallFloatingActionButton(onClick = onClick, Modifier.padding(start = 12.dp), containerColor = MaterialTheme.colorScheme.secondaryContainer) {
-            Icon(painterResource(icon), label, Modifier.size(20.dp))
-        }
-    }
+private fun ListPartsLight() = SheafTheme(dark = false) { ListPartsSample() }
+
+@Preview(name = "List parts dark")
+@Composable
+private fun ListPartsDark() = SheafTheme(dark = true) { ListPartsSample() }
+
+@Preview(name = "List parts dynamic", wallpaper = Wallpapers.BLUE_DOMINATED_EXAMPLE)
+@Composable
+private fun ListPartsDynamic() = SheafTheme(dark = false, wallpaper = true) { ListPartsSample() }

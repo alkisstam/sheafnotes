@@ -1,6 +1,13 @@
 package io.cleannotes.app
 
 import android.os.Build
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.Wallpapers
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -120,17 +127,14 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Section("Appearance") {
                 Text("Theme", style = MaterialTheme.typography.labelLarge)
-                listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (key, label) ->
-                    Choice(label, theme == key) { app.setTheme(key) }
-                }
+                val themes = listOf("system" to "System", "light" to "Light", "dark" to "Dark")
+                Segments(themes.map { it.second }, themes.indexOfFirst { it.first == theme }) { app.setTheme(themes[it].first) }
                 Text("Fonts", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
-                Choice("Web fonts, as on the web app", webFonts) { app.setWebFonts(true) }
-                Choice("This phone's fonts", !webFonts) { app.setWebFonts(false) }
+                Segments(listOf("Web fonts", "Phone fonts"), if (webFonts) 0 else 1) { app.setWebFonts(it == 0) }
                 // Wallpaper colours exist from Android 12.
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     Text("Colours", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
-                    Choice("Sheaf colours", !wallpaper) { app.setWallpaperColors(false) }
-                    Choice("Wallpaper colours", wallpaper) { app.setWallpaperColors(true) }
+                    Segments(listOf("Sheaf", "Wallpaper"), if (wallpaper) 1 else 0) { app.setWallpaperColors(it == 1) }
                 }
             }
             Section("Sync") {
@@ -276,3 +280,34 @@ private fun Choice(label: String, selected: Boolean, onSelect: () -> Unit) {
         Text(label, Modifier.padding(start = 8.dp))
     }
 }
+
+/** A single choice as connected buttons: the picked one fills and rounds out. */
+@Composable
+private fun Segments(labels: List<String>, picked: Int, onPick: (Int) -> Unit) =
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        labels.forEachIndexed { i, label ->
+            ToggleButton(
+                i == picked, { onPick(i) }, Modifier.weight(1f).semantics { role = Role.RadioButton },
+                shapes = when (i) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    labels.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+            ) { Text(label, maxLines = 1) }
+        }
+    }
+
+@Composable
+private fun SegmentsSample() = Surface { Column(Modifier.padding(16.dp)) { Segments(listOf("System", "Light", "Dark"), 1) {} } }
+
+@Preview(name = "Segments light")
+@Composable
+private fun SegmentsLight() = SheafTheme(dark = false) { SegmentsSample() }
+
+@Preview(name = "Segments dark")
+@Composable
+private fun SegmentsDark() = SheafTheme(dark = true) { SegmentsSample() }
+
+@Preview(name = "Segments dynamic", wallpaper = Wallpapers.RED_DOMINATED_EXAMPLE)
+@Composable
+private fun SegmentsDynamic() = SheafTheme(dark = false, wallpaper = true) { SegmentsSample() }

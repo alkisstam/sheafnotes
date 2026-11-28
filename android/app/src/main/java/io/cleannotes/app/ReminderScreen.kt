@@ -31,6 +31,7 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
+import androidx.compose.material3.IconToggleButtonShapes
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ShapeDefaults
 import androidx.compose.material3.DatePicker
@@ -400,6 +401,12 @@ fun connectedShapes(i: Int, n: Int): IconButtonShapes = when {
     i == 0 -> IconButtonDefaults.shapes(ButtonGroupDefaults.connectedLeadingButtonShape, ButtonGroupDefaults.connectedLeadingButtonPressShape)
     i == n - 1 -> IconButtonDefaults.shapes(ButtonGroupDefaults.connectedTrailingButtonShape, ButtonGroupDefaults.connectedTrailingButtonPressShape)
     else -> IconButtonDefaults.shapes(ShapeDefaults.Small, ButtonGroupDefaults.connectedMiddleButtonPressShape)
+}
+
+/** As [connectedShapes], for a toggle: it rounds fully when checked. */
+@Composable
+fun connectedToggleShapes(i: Int, n: Int): IconToggleButtonShapes = connectedShapes(i, n).let {
+    IconToggleButtonShapes(it.shape, it.pressedShape, ButtonGroupDefaults.connectedButtonCheckedShape)
 }
 
 /** Hours and minutes (and AM/PM in 12-hour locales) as scrolling wheels, like the Clock app's. */

@@ -1,5 +1,10 @@
 package io.cleannotes.app
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.scale
+
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -146,9 +151,9 @@ private fun Calendar(today: String, selected: String, withNotes: Set<String>, on
     Column(Modifier.padding(12.dp, 4.dp, 12.dp, 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f).padding(start = 4.dp), fontWeight = FontWeight.SemiBold)
-            IconButton(onClick = { month = ym.minusMonths(1).toString() }) { Icon(painterResource(R.drawable.ic_chevron_left), "Previous month", Modifier.size(18.dp)) }
+            IconButton(onClick = { month = ym.minusMonths(1).toString() }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_left), "Previous month", Modifier.size(18.dp)) }
             TextButton(onClick = { month = today.take(7); onPick(today) }) { Text("Today") }
-            IconButton(onClick = { month = ym.plusMonths(1).toString() }) { Icon(painterResource(R.drawable.ic_chevron_right), "Next month", Modifier.size(18.dp)) }
+            IconButton(onClick = { month = ym.plusMonths(1).toString() }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_right), "Next month", Modifier.size(18.dp)) }
         }
         Row {
             grid.take(7).forEach { key ->
@@ -168,9 +173,12 @@ private fun Calendar(today: String, selected: String, withNotes: Set<String>, on
                     val isToday = key == today
                     val isPicked = key == selected
                     val has = key in withNotes
+                    // The picked day grows from a circle into a cookie; read while drawing, so only this cell redraws.
+                    val pick = animateFloatAsState(if (isPicked) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "dayPick")
                     Box(
-                        Modifier.weight(1f).aspectRatio(1f).heightIn(max = 44.dp).padding(1.dp).clip(RoundedCornerShape(7.dp))
-                            .then(if (isPicked) Modifier.background(colors.onSurface) else Modifier)
+                        Modifier.weight(1f).aspectRatio(1f).heightIn(max = 44.dp).padding(1.dp)
+                            .drawBehind { if (pick.value > 0f) scale(pick.value.coerceIn(0f, 1f)) { drawMorph(DayMorph, pick.value, colors.onSurface) } }
+                            .clip(CircleShape)
                             .clickable { onPick(key) }
                             .alpha(if (outside && !isPicked) 0.6f else 1f),
                         contentAlignment = Alignment.Center,

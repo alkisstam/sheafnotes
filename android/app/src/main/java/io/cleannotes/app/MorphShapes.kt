@@ -17,6 +17,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.DrawStyle
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.Wallpapers
 import androidx.compose.ui.unit.Density
@@ -61,3 +65,10 @@ private fun MorphsDark() = SheafTheme(dark = true) { MorphSamples() }
 @Preview(name = "Morphs dynamic", wallpaper = Wallpapers.GREEN_DOMINATED_EXAMPLE)
 @Composable
 private fun MorphsDynamic() = SheafTheme(dark = false, wallpaper = true) { MorphSamples() }
+
+/** Fills or strokes [morph] at [progress] across the whole draw area; call from a draw block so animation skips recomposition. */
+fun DrawScope.drawMorph(morph: Morph, progress: Float, color: Color, style: DrawStyle = Fill) {
+    val path = morph.toPath(progress)
+    path.transform(Matrix().apply { scale(size.width, size.height) })
+    drawPath(path, color, style = style)
+}
