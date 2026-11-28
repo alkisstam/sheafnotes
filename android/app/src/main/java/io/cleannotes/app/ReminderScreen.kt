@@ -1,5 +1,13 @@
 package io.cleannotes.app
 
+import androidx.compose.animation.fadeOut
+
+import androidx.compose.animation.fadeIn
+
+import androidx.compose.animation.shrinkVertically
+
+import androidx.compose.animation.expandVertically
+
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -304,21 +312,21 @@ private fun ReminderForm(
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 12.dp))
                     Option(R.drawable.ic_calendar_days, dueLabel(day), open == "date", enabled = !ro) { open = if (open == "date") null else "date" }
-                    AnimatedVisibility(open == "date") {
+                    AnimatedVisibility(open == "date", enter = opening(), exit = closing()) {
                         DatePicker(date, title = null, headline = null, showModeToggle = false, colors = DatePickerDefaults.colors(containerColor = Color.Transparent))
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 12.dp))
                     Option(R.drawable.ic_clock, LocalTime.of(hour, minute).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)), open == "time", enabled = !ro) {
                         open = if (open == "time") null else "time"
                     }
-                    AnimatedVisibility(open == "time") {
+                    AnimatedVisibility(open == "time", enter = opening(), exit = closing()) {
                         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) { WheelTimePicker(hour, minute, DateFormat.is24HourFormat(ctx)) { h, m -> hour = h; minute = m } }
                     }
                     if (task == null) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
                     if (task == null) Option(R.drawable.ic_repeat, REPEATS.first { it.first == repeat }.second, open == "repeat", dim = repeat == null, enabled = !ro) {
                         open = if (open == "repeat") null else "repeat"
                     }
-                    AnimatedVisibility(open == "repeat") {
+                    AnimatedVisibility(open == "repeat", enter = opening(), exit = closing()) {
                         Column(Modifier.padding(bottom = 8.dp)) {
                             REPEATS.forEach { (key, label) ->
                                 Row(Modifier.fillMaxWidth().clickable { repeat = key; open = null }.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -457,3 +465,9 @@ private fun Wheel(count: Int, value: Int, loop: Boolean, style: TextStyle, label
         }
     }
 }
+
+@Composable
+private fun opening() = MaterialTheme.motionScheme.let { expandVertically(it.defaultSpatialSpec()) + fadeIn(it.defaultEffectsSpec()) }
+
+@Composable
+private fun closing() = MaterialTheme.motionScheme.let { shrinkVertically(it.defaultSpatialSpec()) + fadeOut(it.fastEffectsSpec()) }

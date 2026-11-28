@@ -63,7 +63,7 @@ fun PdfsBody(app: App, notes: List<NoteRow>, onOpen: (note: String, target: Stri
             }
             val pages = meta.optInt("pageCount")
             Row(
-                Modifier.fillMaxWidth().noteBounds(owner?.let { "${it.id}|pdf-${f.id}" }, 0.dp).background(MaterialTheme.colorScheme.background).clickable(enabled = owner != null) { owner?.let { from.value = "${it.id}|pdf-${f.id}"; onOpen(it.id, JSONObject().put("fileId", f.id).toString()) } }.padding(16.dp, 10.dp),
+                Modifier.itemMotion(this).fillMaxWidth().noteBounds(owner?.let { "${it.id}|pdf-${f.id}" }, 0.dp).background(MaterialTheme.colorScheme.background).clickable(enabled = owner != null) { owner?.let { from.value = "${it.id}|pdf-${f.id}"; onOpen(it.id, JSONObject().put("fileId", f.id).toString()) } }.padding(16.dp, 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

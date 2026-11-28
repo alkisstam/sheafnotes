@@ -1,5 +1,9 @@
 package io.cleannotes.app
 
+import androidx.compose.runtime.key
+
+import androidx.compose.animation.core.Animatable
+
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
@@ -243,6 +247,7 @@ fun NoteList(
     BackHandler(fabOpen && !drawer.isOpen) { fabOpen = false }
     // Wide screens keep the sidebar open beside the list, as the web does; phones slide it in.
     val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 840.dp
+    val motion = MaterialTheme.motionScheme
     val sheet: @Composable () -> Unit = {
             run {
                 // Same order, icons (Lucide) and counts as the web's sidebar.
@@ -280,16 +285,13 @@ fun NoteList(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("Tags", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-                            Icon(
-                                painterResource(if (tagsOpen) R.drawable.ic_chevron_down else R.drawable.ic_chevron_right),
-                                if (tagsOpen) "Collapse tags" else "Expand tags",
-                                Modifier.size(18.dp),
-                            )
+                            Icon(painterResource(R.drawable.ic_chevron_down), if (tagsOpen) "Collapse tags" else "Expand tags", Modifier.size(18.dp).turned(tagsOpen))
                         }
                         val shut = collapsed.split('\n').toSet()
-                        fun rows(nodes: List<TagNode>, depth: Int): List<Pair<TagNode, Int>> =
-                            nodes.flatMap { n -> listOf(n to depth) + if (n.path in shut) emptyList() else rows(n.children, depth + 1) }
-                        if (tagsOpen) rows(tree, 0).forEach { (n, depth) ->
+                        // Every tag, with whether it shows, so a branch folds away instead of vanishing.
+                        fun rows(nodes: List<TagNode>, depth: Int, shown: Boolean): List<Triple<TagNode, Int, Boolean>> =
+                            nodes.flatMap { n -> listOf(Triple(n, depth, shown)) + rows(n.children, depth + 1, shown && n.path !in shut) }
+                        rows(tree, 0, tagsOpen).forEach { (n, depth, shown) -> key(n.path) { AnimatedVisibility(shown, enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()), exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec())) {
                             NavigationDrawerItem(
                                 label = { Text(n.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 icon = {
@@ -297,9 +299,9 @@ fun NoteList(
                                         Spacer(Modifier.width((depth * 16).dp))
                                         if (n.children.isEmpty()) Icon(painterResource(R.drawable.ic_hash), null, Modifier.size(18.dp))
                                         else Icon(
-                                            painterResource(if (n.path in shut) R.drawable.ic_chevron_right else R.drawable.ic_chevron_down),
+                                            painterResource(R.drawable.ic_chevron_down),
                                             if (n.path in shut) "Expand ${n.path}" else "Collapse ${n.path}",
-                                            Modifier.size(18.dp).clickable {
+                                            Modifier.size(18.dp).turned(n.path !in shut).clickable {
                                                 collapsed = (if (n.path in shut) shut - n.path else shut + n.path).filter { it.isNotEmpty() }.joinToString("\n")
                                             },
                                         )
@@ -309,7 +311,7 @@ fun NoteList(
                                 selected = view == "tag:${n.path}",
                                 onClick = { pick("tag:${n.path}") },
                             )
-                        }
+                        } } }
                     }
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     Item("Settings", R.drawable.ic_settings_2, "settings")
@@ -425,6 +427,20 @@ fun NoteList(
                 PullToRefreshBox(syncing, onSync, Modifier.padding(pad).fillMaxSize(), state = pull, indicator = {
                     PullToRefreshDefaults.LoadingIndicator(pull, syncing, Modifier.align(Alignment.TopCenter))
                 }) {
+                    // Each view fades and rises in, as one destination replacing another; one list state serves them all,
+                    // so the old view is not kept alongside to fade out.
+                    val arrive = remember { Animatable(1f) }
+                    var shownView by remember { mutableStateOf(view) }
+                    LaunchedEffect(view) {
+                        if (view == shownView) return@LaunchedEffect
+                        shownView = view
+                        arrive.snapTo(0f)
+                        arrive.animateTo(1f, motion.defaultSpatialSpec())
+                    }
+                    Box(Modifier.fillMaxSize().graphicsLayer {
+                        alpha = arrive.value.coerceIn(0f, 1f)
+                        translationY = (1f - arrive.value) * 24.dp.toPx()
+                    }) {
                     // Searching covers every view, as on the web.
                     if (query.isNotBlank()) SearchBody(app, all, query, onOpen, onOpenPdf)
                     else if (view == "daily") DailyBody(app, all, colors, dailyDay, onOpen, onEditReminder, onEditTask, onRemindNote)
@@ -473,7 +489,7 @@ fun NoteList(
                                     val bg = noteColor(colors[note.id], dark)
                                     val rails = if (left[i]) railColors(note, depth, byId, colors, dark, neutral) else emptyList()
                                     val nextDepth = (i + 1 until cells.size).firstOrNull { left[it] && cells[it] != null }?.let { cells[it]!!.depth } ?: 0
-                                    Box(Modifier.animateItem().drawBehind {
+                                    Box(Modifier.itemMotion(this).drawBehind {
                                         rails.forEachIndexed { k, c ->
                                             val bottom = size.height + if (nextDepth > k) 8.dp.toPx() else 0f
                                             drawRect(c, Offset((k * 12 + 4).dp.toPx(), 0f), Size(3.dp.toPx(), bottom))
@@ -511,7 +527,7 @@ fun NoteList(
                             val bg = noteColor(colors[note.id], dark)
                             val rails = railColors(note, depth, byId, colors, dark, MaterialTheme.colorScheme.outline)
                             // Drawn over the whole item so the line crosses the divider too.
-                            Column(Modifier.animateItem().drawWithContent {
+                            Column(Modifier.itemMotion(this).drawWithContent {
                                 drawContent()
                                 rails.forEachIndexed { k, c -> drawRect(c, Offset((k * 20 + 10).dp.toPx(), 0f), Size(3.dp.toPx(), size.height)) }
                             }.padding(start = (depth * 20).dp)) {
@@ -594,6 +610,7 @@ fun NoteList(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
@@ -767,12 +784,10 @@ private fun railColors(note: NoteRow, depth: Int, byId: Map<String, NoteRow>, co
 private fun NoteTitle(note: NoteRow, hasKids: Boolean, open: Boolean, onToggle: () -> Unit, style: TextStyle) =
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (hasKids) {
-            val shut = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 90f else -90f
-            val turn by animateFloatAsState(if (open) 0f else shut, label = "chevron")
             Icon(
                 Icons.Default.KeyboardArrowDown,
                 if (open) "Hide sub-notes" else "Show sub-notes",
-                Modifier.size(22.dp).rotate(turn).clickable(onClick = onToggle),
+                Modifier.size(22.dp).turned(open).clickable(onClick = onToggle),
             )
         }
         Text(note.title.ifBlank { "Untitled" }, Modifier.weight(1f, fill = false), style = style, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -864,3 +879,11 @@ private fun ListPartsDark() = SheafTheme(dark = true) { ListPartsSample() }
 @Preview(name = "List parts dynamic", wallpaper = Wallpapers.BLUE_DOMINATED_EXAMPLE)
 @Composable
 private fun ListPartsDynamic() = SheafTheme(dark = false, wallpaper = true) { ListPartsSample() }
+
+/** A down chevron that turns to point along the line when [open] is false, on the theme's spring. */
+@Composable
+private fun Modifier.turned(open: Boolean): Modifier {
+    val shut = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 90f else -90f
+    val turn = animateFloatAsState(if (open) 0f else shut, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "turn")
+    return graphicsLayer { rotationZ = turn.value }
+}

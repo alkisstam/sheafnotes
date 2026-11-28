@@ -121,7 +121,7 @@ fun DailyBody(
             var pressed by remember { mutableStateOf(false) }
             ReminderCard(
                 app, r, colors[r.noteId], selecting = false, picked = false,
-                modifier = Modifier.padding(12.dp, 4.dp).fillMaxWidth().animateItem().noteBounds("rem:${r.key}|daily", 16.dp),
+                modifier = Modifier.padding(12.dp, 4.dp).fillMaxWidth().itemMotion(this).noteBounds("rem:${r.key}|daily", 16.dp),
                 onClick = {
                     if (r.kind != "reminder" && r.taskId == null) onOpen(r.noteId)
                     else {

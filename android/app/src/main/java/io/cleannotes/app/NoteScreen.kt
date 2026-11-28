@@ -127,11 +127,11 @@ fun NoteScreen(
         view.reminding = false
         view.flush { onRemindNote(id) }
     }
-    BackHandler { back() }
+    val backGesture = Modifier.predictiveBack { back() }
     BackHandler(adding) { adding = false }
     // Pending keystrokes are saved and sent when the app goes to the background.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { view.flush { app.sync.runInBackground() } }
-    Box(Modifier.noteBounds(LocalOpenFrom.current.value.takeIf { it.startsWith("$id|") }, 0.dp).fillMaxSize()) {
+    Box(Modifier.noteBounds(LocalOpenFrom.current.value.takeIf { it.startsWith("$id|") }, 0.dp).then(backGesture).fillMaxSize()) {
         Scaffold(
             containerColor = bg ?: MaterialTheme.colorScheme.background,
             topBar = {

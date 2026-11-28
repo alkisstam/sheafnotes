@@ -142,12 +142,12 @@ fun RemindersBody(
         val sections = if (tab == "scheduled") scheduledSections(list, LocalDate.now(), WeekFields.of(Locale.getDefault()).firstDayOfWeek) else listOf("" to list)
         sections.forEach { (label, rows) ->
         if (label.isNotEmpty()) item(key = "h:$label") {
-            Text(label, Modifier.animateItem().padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, Modifier.itemMotion(this).padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(rows, key = { it.key }) { r ->
             ReminderCard(
                 app, r, colors[r.noteId], selected != null, r.key in selected.orEmpty(),
-                Modifier.fillMaxWidth().animateItem().noteBounds("rem:${r.key}|reminders", 16.dp),
+                Modifier.fillMaxWidth().itemMotion(this).noteBounds("rem:${r.key}|reminders", 16.dp),
                 onClick = {
                     if (selected != null) toggle(r.key)
                     else if (r.kind != "reminder" && r.taskId == null) onOpen(r.noteId)

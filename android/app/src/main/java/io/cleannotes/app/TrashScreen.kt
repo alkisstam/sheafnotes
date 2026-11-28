@@ -49,7 +49,7 @@ fun TrashScreen(app: App, onBack: () -> Unit) {
         }
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
             items(notes, key = { it.id }) { note ->
-                Column(Modifier.fillMaxWidth().clickable { picked = note }.padding(16.dp, 12.dp)) {
+                Column(Modifier.itemMotion(this).fillMaxWidth().clickable { picked = note }.padding(16.dp, 12.dp)) {
                     Text(note.title.ifBlank { "Untitled" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         "Trashed ${ago(note.trashedAt ?: 0)}",

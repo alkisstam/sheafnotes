@@ -1,5 +1,19 @@
 package io.cleannotes.app
 
+import android.provider.Settings
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.grid.LazyGridItemScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.animation.BoundsTransform
+import kotlinx.coroutines.CancellationException
+
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.SystemBarStyle
@@ -64,9 +78,16 @@ fun Modifier.noteBounds(key: String?, rest: Dp): Modifier {
     if (key == null) return this
     val shared = LocalShared.current ?: return this
     val anim = LocalNoteAnim.current ?: return this
-    val r by anim.transition.animateDp(label = "corner") { if (it == EnterExitState.Visible) rest else 16.dp - rest }
+    val motion = MaterialTheme.motionScheme
+    val r by anim.transition.animateDp({ motion.defaultSpatialSpec() }, label = "corner") { if (it == EnterExitState.Visible) rest else 16.dp - rest }
     return with(shared) {
-        sharedBounds(rememberSharedContentState(key), anim, clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(r)))
+        sharedBounds(
+            rememberSharedContentState(key), anim,
+            enter = fadeIn(motion.defaultEffectsSpec()), exit = fadeOut(motion.defaultEffectsSpec()),
+            boundsTransform = BoundsTransform { _, _ -> motion.defaultSpatialSpec() },
+            // The expressive spring overshoots, which would take the radius below zero.
+            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(r.coerceAtLeast(0.dp))),
+        )
             // Content keeps its final size and is clipped, so the editor is not re-laid out every frame.
             .skipToLookaheadSize()
     }
@@ -217,31 +238,29 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
     }
 
     if (view == "settings" && !connecting) {
-        BackHandler { view = "all" }
-        SettingsScreen(app, onBack = { view = "all" }, onConnect = { connecting = true })
+        Box(Modifier.predictiveBack { view = "all" }) { SettingsScreen(app, onBack = { view = "all" }, onConnect = { connecting = true }) }
     } else if (view == "trash") {
-        BackHandler { view = "all" }
-        TrashScreen(app, onBack = { view = "all" })
+        Box(Modifier.predictiveBack { view = "all" }) { TrashScreen(app, onBack = { view = "all" }) }
     } else if (connecting) {
-        BackHandler { connecting = false }
-        PairScreen(app.sync, onBack = { connecting = false })
+        Box(Modifier.predictiveBack { connecting = false }) { PairScreen(app.sync, onBack = { connecting = false }) }
     } else @OptIn(ExperimentalSharedTransitionApi::class) SharedTransitionLayout {
+        val motion = MaterialTheme.motionScheme
         // Keyed on open-or-not, so moving between notes swaps them without the card animation.
         // The reminder editor is in here too, so it grows out of its card as a note does.
         val screen = if (reminderId != null) "reminder:$reminderId/$reminderTask" else openId?.let { "note:$it" }
-        AnimatedContent(screen, contentKey = { it?.substringBefore(':') }, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "note") { target ->
+        AnimatedContent(screen, contentKey = { it?.substringBefore(':') }, transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) }, label = "note") { target ->
             val id = target?.takeIf { it.startsWith("note:") }?.removePrefix("note:")
             CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalNoteAnim provides this, LocalOpenFrom provides openFrom) {
                 if (target?.startsWith("reminder:") == true) {
-                    BackHandler { if (fromWidget) activity?.finish() else reminderId = null }
-                    key(target) {
+                    val back = Modifier.predictiveBack { if (fromWidget) activity?.finish() else reminderId = null }
+                    key(target) { Box(back) {
                         ReminderScreen(
                             app, reminderId.takeIf { it != "new" && it != "task" }, reminderAttach,
                             reminderTask?.takeIf { reminderId == "task" }?.split('/')?.let { it[0] to it[1] },
                             onClose = { if (fromWidget) activity?.finish() else reminderId = null },
                             onOpenNote = { reminderId = null; trail = emptyList(); openPdf = null; openId = it },
                         )
-                    }
+                    } }
                 } else if (id != null) {
                     // Keyed, so switching to another note (a new sub-note) builds a fresh editor for it.
                     key(id) {
@@ -279,5 +298,58 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
                 }
             }
         }
+    }
+}
+
+/** List items fade and slide with the theme's springs as they come, go and move. */
+@Composable
+fun Modifier.itemMotion(item: LazyItemScope): Modifier = MaterialTheme.motionScheme.let { with(item) { animateItem(it.defaultEffectsSpec(), it.defaultSpatialSpec(), it.defaultEffectsSpec()) } }
+
+@Composable
+fun Modifier.itemMotion(item: LazyGridItemScope): Modifier = MaterialTheme.motionScheme.let { with(item) { animateItem(it.defaultEffectsSpec(), it.defaultSpatialSpec(), it.defaultEffectsSpec()) } }
+
+/** True when the system's "Remove animations" (animator scale 0) is on; Compose then snaps its own animations, this covers gesture-driven ones. */
+@Composable
+fun animationsOff(): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    return remember { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+}
+
+/**
+ * Back for a whole screen: while the gesture is held the screen shrinks toward the far edge with rounded corners, as the
+ * system does between apps; [onBack] runs when it is let go, and a cancelled gesture springs back. Call it where a
+ * BackHandler would go, since handlers composed later take precedence.
+ */
+@Composable
+fun Modifier.predictiveBack(enabled: Boolean = true, onBack: () -> Unit): Modifier {
+    val progress = remember { Animatable(0f) }
+    var fromLeft by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    val spring = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val still = animationsOff()
+    val back by rememberUpdatedState(onBack)
+    PredictiveBackHandler(enabled) { events ->
+        try {
+            events.collect { e ->
+                fromLeft = e.swipeEdge == BackEventCompat.EDGE_LEFT
+                if (!still) progress.snapTo(e.progress)
+            }
+            back()
+            // For screens that stay (the note closing its PDF viewer); one that leaves is gone before this matters.
+            scope.launch { progress.animateTo(0f, spring) }
+        } catch (e: CancellationException) {
+            scope.launch { progress.animateTo(0f, spring) }
+            throw e
+        }
+    }
+    return graphicsLayer {
+        val p = progress.value
+        if (p <= 0f) return@graphicsLayer
+        val s = 1f - .1f * p
+        scaleX = s
+        scaleY = s
+        translationX = (if (fromLeft) 1 else -1) * 8.dp.toPx() * p
+        shape = RoundedCornerShape(32.dp * p)
+        clip = true
     }
 }

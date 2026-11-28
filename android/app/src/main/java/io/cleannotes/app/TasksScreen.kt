@@ -1,5 +1,14 @@
 package io.cleannotes.app
 
+import androidx.compose.ui.unit.LayoutDirection
+
+import androidx.compose.ui.platform.LocalLayoutDirection
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.graphicsLayer
+
 import android.Manifest
 import android.app.AlarmManager
 import android.content.Intent
@@ -108,17 +117,18 @@ fun TasksBody(app: App, groups: TaskGroups, onOpen: (String) -> Unit) {
             }
         }
         sections.filter { it.second.isNotEmpty() }.forEach { (name, list) ->
-            item(key = name) { Header(name, list.size, late = name == "Overdue") }
-            items(list, key = { it.noteId + it.id }) { t -> TaskLine(app, t, today, onOpen) { editing = t } }
+            item(key = name) { Box(Modifier.itemMotion(this)) { Header(name, list.size, late = name == "Overdue") } }
+            items(list, key = { it.noteId + it.id }) { t -> Box(Modifier.itemMotion(this)) { TaskLine(app, t, today, onOpen) { editing = t } } }
         }
         if (groups.done.isNotEmpty()) {
             item(key = "done") {
-                Row(Modifier.fillMaxWidth().clickable { showDone = !showDone }.padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (showDone) Icons.Default.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp))
+                val turn by animateFloatAsState(if (showDone) 0f else if (LocalLayoutDirection.current == LayoutDirection.Rtl) 90f else -90f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "doneChevron")
+                Row(Modifier.itemMotion(this).fillMaxWidth().clickable { showDone = !showDone }.padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp).graphicsLayer { rotationZ = turn })
                     Text("Completed  ${groups.done.size}", style = MaterialTheme.typography.labelLarge)
                 }
             }
-            if (showDone) items(groups.done, key = { "done" + it.noteId + it.id }) { t -> TaskLine(app, t, today, onOpen) { editing = t } }
+            if (showDone) items(groups.done, key = { it.noteId + it.id }) { t -> Box(Modifier.itemMotion(this)) { TaskLine(app, t, today, onOpen) { editing = t } } }
         }
     }
 
@@ -146,6 +156,7 @@ private fun TaskLine(app: App, t: TaskRef, today: String, onOpen: (String) -> Un
     val late = t.due != null && t.due < today && !t.done
     val from = LocalOpenFrom.current
     val key = "${t.noteId}|task-${t.id}"
+    val ink by animateColorAsState(if (t.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "taskInk")
     Row(Modifier.fillMaxWidth().noteBounds(key, 0.dp).background(MaterialTheme.colorScheme.background).padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(t.done, { checked -> app.scope.launch { app.setTaskAttrs(t.noteId, t.id, mapOf("checked" to checked)) } })
         Column(Modifier.weight(1f).clickable { from.value = key; onOpen(t.noteId) }.padding(vertical = 10.dp)) {
@@ -154,7 +165,7 @@ private fun TaskLine(app: App, t: TaskRef, today: String, onOpen: (String) -> Un
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 textDecoration = if (t.done) TextDecoration.LineThrough else null,
-                color = if (t.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                color = ink,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 t.due?.let {
