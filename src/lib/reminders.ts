@@ -51,7 +51,13 @@ export interface ReminderItem {
   done: boolean;
   kind: Note['kind'];
   ref: Note | null;
+  /** A reminder note's own pictures, shown on its card. */
+  images: string[];
 }
+
+/** Image ids of the pictures at the top level of a document. */
+export const topImages = (n: Note): string[] =>
+  (n.content.content ?? []).filter((b) => b.type === 'noteImage' && b.attrs?.imageId).map((b) => String(b.attrs!.imageId));
 
 const shelved = (notes: Note[]) => notes.filter((n) => !n.trashedAt && !n.archivedAt);
 
@@ -62,11 +68,11 @@ export function reminderItems(notes: Note[]): ReminderItem[] {
     const title = n.title.trim() || 'Untitled';
     const at = parseAt(n.remindAt);
     const own: ReminderItem[] = at
-      ? [{ key: n.id, noteId: n.id, taskId: null, title, at, repeat: n.repeat ?? null, favorite: Boolean(n.favorite), done: Boolean(n.doneAt), kind: n.kind, ref: byId.get(n.noteRef ?? '') ?? null }]
+      ? [{ key: n.id, noteId: n.id, taskId: null, title, at, repeat: n.repeat ?? null, favorite: Boolean(n.favorite), done: Boolean(n.doneAt), kind: n.kind, ref: byId.get(n.noteRef ?? '') ?? null, images: n.kind === 'reminder' ? topImages(n) : [] }]
       : [];
     const tasks = extractTasks(n).flatMap((t): ReminderItem[] => {
       const tAt = taskAt(t);
-      return tAt ? [{ key: n.id + t.id, noteId: n.id, taskId: t.id, title: t.text, at: tAt, repeat: null, favorite: false, done: t.done, kind: n.kind, ref: n.kind === 'reminder' ? null : n }] : [];
+      return tAt ? [{ key: n.id + t.id, noteId: n.id, taskId: t.id, title: t.text, at: tAt, repeat: null, favorite: false, done: t.done, kind: n.kind, ref: n.kind === 'reminder' ? null : n, images: [] }] : [];
     });
     return [...own, ...tasks];
   });

@@ -356,7 +356,7 @@ export async function remindNote(noteId: string) {
 }
 
 /** Saves the reminder editor: a reminder note, new or changed, or a to-do's own text, date and time. */
-export async function saveReminder(edit: ReminderEdit, r: { title: string; at: string; repeat: string | null; favorite: boolean; noteRef: string | null; todos: { id: string; text: string; done: boolean }[] }) {
+export async function saveReminder(edit: ReminderEdit, r: { title: string; at: string; repeat: string | null; favorite: boolean; noteRef: string | null; todos: { id: string; text: string; done: boolean }[]; images: string[] }) {
   flushEditor();
   if (edit.task) {
     const { noteId, taskId } = edit.task;
@@ -369,13 +369,14 @@ export async function saveReminder(edit: ReminderEdit, r: { title: string; at: s
     return;
   }
   const old = edit.id ? await db.notes.get(edit.id) : undefined;
-  // Only to-do lists are edited here; anything else in the document is kept as it is.
-  const kept = (old?.content.content ?? []).filter((b) => b.type !== 'taskList');
+  // Only to-do lists and pictures are edited here; anything else in the document is kept as it is.
+  const kept = (old?.content.content ?? []).filter((b) => b.type !== 'taskList' && b.type !== 'noteImage');
   let content: JSONContent = { type: 'doc', content: kept };
   for (const t of r.todos.filter((t) => t.text.trim())) {
     content = appendTask(content, t.id, t.text.trim(), null);
     if (t.done) content = patchTask(content, t.id, { checked: true });
   }
+  content = { ...content, content: [...(content.content ?? []), ...r.images.map((imageId) => ({ type: 'noteImage', attrs: { imageId, alt: '', width: 100 } }))] };
   if (!content.content?.length) content = emptyDoc();
   const fields = { title: r.title, content, text: docText(content), remindAt: r.at, repeat: r.repeat, favorite: r.favorite, noteRef: r.noteRef };
   if (old) {

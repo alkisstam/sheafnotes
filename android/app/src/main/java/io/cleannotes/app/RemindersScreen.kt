@@ -231,7 +231,7 @@ fun ReminderCard(
         color = noteColor(color, LocalDark.current) ?: MaterialTheme.colorScheme.surfaceContainer,
         border = if (picked) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
-        Row(Modifier.padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
             if (selecting) RoundTick(picked, if (picked) "Deselect ${r.title}" else "Select ${r.title}", onToggle)
             else RoundTick(r.done, if (r.done) "Mark ${r.title} not done" else "Mark ${r.title} done") { app.scope.launch { tick(app, r) } }
             Column(Modifier.weight(1f)) {
@@ -248,6 +248,22 @@ fun ReminderCard(
                         color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (r.repeat != null) Icon(painterResource(R.drawable.ic_repeat), "Repeats ${r.repeat}", Modifier.padding(start = 6.dp).size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                r.todos.forEach { t ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RoundTick(t.done, if (t.done) "Mark ${t.text} not done" else "Mark ${t.text} done") {
+                            if (selecting) onToggle() else app.scope.launch { app.setTaskAttrs(r.noteId, t.id, mapOf("checked" to !t.done)) }
+                        }
+                        Text(
+                            t.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodyLarge,
+                            textDecoration = if (t.done) TextDecoration.LineThrough else null,
+                            color = if (t.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                if (r.images.isNotEmpty()) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    r.images.take(4).forEach { Thumb(app, it, 48.dp, if (selecting) onToggle else null) }
                 }
                 r.ref?.let { n -> NoteCard(n, Modifier.padding(top = 8.dp), compact = true) { if (selecting) onToggle() else onOpen(n.id) } }
             }

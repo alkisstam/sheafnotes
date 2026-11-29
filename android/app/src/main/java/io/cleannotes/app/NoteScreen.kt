@@ -87,7 +87,7 @@ import kotlinx.coroutines.runBlocking
 @Composable
 /** `pdf` is the web's PdfTarget as JSON text: {fileId, page?, query?}. */
 fun NoteScreen(
-    app: App, id: String, tag: String?, pdf: String?, onClose: () -> Unit, onOpenTag: (String) -> Unit, onOpenNote: (String) -> Unit, onFollowLink: (String) -> Unit,
+    app: App, id: String, tag: String?, pdf: String?, peekBack: Boolean, onClose: () -> Unit, onOpenTag: (String) -> Unit, onOpenNote: (String) -> Unit, onFollowLink: (String) -> Unit,
     onRemindNote: (String) -> Unit, onRemindTask: (noteId: String, taskId: String) -> Unit,
 ) {
     val live by app.db.dao().liveNotes().collectAsStateWithLifecycle(emptyList())
@@ -128,7 +128,7 @@ fun NoteScreen(
         view.reminding = false
         view.flush { onRemindNote(id) }
     }
-    val backGesture = Modifier.predictiveBack { back() }
+    val backGesture = Modifier.predictiveBack(peek = peekBack && !viewing) { back() }
     BackHandler(adding) { adding = false }
     // Pending keystrokes are saved and sent when the app goes to the background.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { view.flush { app.sync.runInBackground() } }

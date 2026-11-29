@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { clearJournal, createNote, openDaily, recoverJournal } from './lib/actions';
+import { clearJournal, collectOrphanFiles, createNote, openDaily, recoverJournal } from './lib/actions';
 import { db } from './lib/db';
 import { seedIfEmpty } from './lib/seed';
 import { startAutoSync } from './lib/sync';
@@ -162,6 +162,8 @@ export function App() {
         startAutoSync();
         startReminders();
         void startAutoLock();
+        // Images and PDFs added and then removed, or picked for something that was cancelled.
+        void collectOrphanFiles();
       } catch {
         setDbError(true);
       }

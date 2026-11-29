@@ -94,8 +94,17 @@ fun advancedRemindAt(note: JSONObject, now: LocalDateTime): String? {
 }
 
 /** One line on the Reminders page: a note's own reminder (taskId null) or a to-do's. */
-/** [ref] is the note shown as a card under it: the attached note, or a to-do's own note; null when there is none or it is in the Trash. */
-data class ReminderItem(val key: String, val noteId: String, val taskId: String?, val title: String, val at: LocalDateTime, val repeat: String?, val favorite: Boolean, val done: Boolean, val kind: String, val ref: NoteRow? = null)
+/** [ref] is the note shown as a card under it: the attached note, or a to-do's own note; null when there is none or it is in the Trash.
+ * [todos] and [images] are a reminder note's own untimed to-dos and pictures, shown on its card. */
+data class ReminderItem(
+    val key: String, val noteId: String, val taskId: String?, val title: String, val at: LocalDateTime, val repeat: String?, val favorite: Boolean, val done: Boolean, val kind: String,
+    val ref: NoteRow? = null, val todos: List<TaskRef> = emptyList(), val images: List<String> = emptyList(),
+)
+
+/** Image ids of the pictures at the top level of a document. */
+fun topImages(content: JSONObject): List<String> = content.optJSONArray("content")?.let { a ->
+    List(a.length()) { a.getJSONObject(it) }.filter { it.optString("type") == "noteImage" }.mapNotNull { it.optJSONObject("attrs")?.optString("imageId")?.ifEmpty { null } }
+}.orEmpty()
 
 fun reminderItems(notes: List<NoteRow>): List<ReminderItem> {
     val live = notes.filter { it.trashedAt == null && it.archivedAt == null }
@@ -103,10 +112,16 @@ fun reminderItems(notes: List<NoteRow>): List<ReminderItem> {
     return live.flatMap { row ->
         val note = JSONObject(row.raw)
         val title = row.title.ifBlank { "Untitled" }
+        val content = note.getJSONObject("content")
+        val all = extractTasks(row.id, title, content)
         val own = noteRemindAt(note)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }?.let {
-            ReminderItem(row.id, row.id, null, title, it, noteRepeat(note), note.optBoolean("favorite"), noteDone(note), row.kind, noteRef(note)?.let(byId::get))
+            val mine = row.kind == "reminder"
+            ReminderItem(
+                row.id, row.id, null, title, it, noteRepeat(note), note.optBoolean("favorite"), noteDone(note), row.kind, noteRef(note)?.let(byId::get),
+                if (mine) all.filter { t -> taskAt(t) == null } else emptyList(), if (mine) topImages(content) else emptyList(),
+            )
         }
-        val tasks = extractTasks(row.id, title, note.getJSONObject("content")).mapNotNull { t ->
+        val tasks = all.mapNotNull { t ->
             taskAt(t)?.let { ReminderItem(row.id + t.id, row.id, t.id, t.text, it, null, false, t.done, row.kind, row.takeIf { row.kind != "reminder" }) }
         }
         listOfNotNull(own) + tasks

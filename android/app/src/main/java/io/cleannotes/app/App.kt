@@ -73,6 +73,8 @@ class App : Application() {
         scope.launch { db.dao().liveNotes().debounce(1000).collect { Reminders.schedule(this@App, it); updateWidgets(this@App) } }
         scope.launch { seedIfEmpty() }
         scope.launch { migrateReminders() }
+        // Images and PDFs added and then removed, or picked for a reminder that was cancelled.
+        scope.launch { sync.collectOrphans() }
     }
 
     /** Old reminders on a note itself become reminder notes attached to it; see migratedReminder(). */

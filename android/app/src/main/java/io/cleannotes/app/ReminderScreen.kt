@@ -9,6 +9,28 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.expandVertically
 
 import android.text.format.DateFormat
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -163,6 +185,10 @@ private fun ReminderForm(
     var title by rememberSaveable { mutableStateOf(note?.optString("title") ?: todo?.text ?: refRow?.title.orEmpty()) }
     var favorite by rememberSaveable { mutableStateOf(note?.optBoolean("favorite") ?: false) }
     var repeat by rememberSaveable { mutableStateOf(note?.let(::noteRepeat)) }
+    val images = remember(id) { mutableStateListOf<String>().apply { addAll(topImages(content)) } }
+    val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        app.scope.launch { uris.forEach { u -> importImage(app, u)?.let { withContext(Dispatchers.Main) { images += it } } } }
+    }
     val todos = remember(id) {
         val lists = JSONObject().put("type", "doc").put("content", JSONArray(blocks.filter { it.optString("type") == "taskList" }))
         mutableStateListOf<Todo>().apply { addAll(extractTasks("", "", lists).map { Todo(it.id, it.text, it.done) }) }
@@ -197,10 +223,13 @@ private fun ReminderForm(
             if (onEdit != null) onEdit(false, false) else onClose()
             return@save
         }
-        var doc = JSONObject().put("type", "doc").put("content", JSONArray(blocks.filter { it.optString("type") != "taskList" }))
+        var doc = JSONObject().put("type", "doc").put("content", JSONArray(blocks.filter { it.optString("type") !in listOf("taskList", "noteImage") }))
         todos.filter { it.text.isNotBlank() }.forEach { t ->
             doc = appendTask(doc, t.id, t.text.trim(), null)
             if (t.done) doc = patchTask(doc, t.id, mapOf("checked" to true))
+        }
+        images.forEach { img ->
+            doc.getJSONArray("content").put(JSONObject().put("type", "noteImage").put("attrs", JSONObject().put("imageId", img).put("alt", "").put("width", 100)))
         }
         if (doc.getJSONArray("content").length() == 0) doc.put("content", JSONArray().put(JSONObject().put("type", "paragraph")))
         val fav = favorite
@@ -307,7 +336,25 @@ private fun ReminderForm(
                             )
                         }
                     }
+                    if (task == null && images.isNotEmpty()) Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        images.forEach { img ->
+                            Box {
+                                Thumb(app, img, 96.dp)
+                                if (!ro) IconButton(onClick = { images -= img }, Modifier.align(Alignment.TopEnd).size(32.dp)) {
+                                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                                        Icon(Icons.Default.Close, "Remove image", Modifier.padding(4.dp).size(14.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (task == null && !ro) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        IconButton(onClick = { pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                            Icon(painterResource(R.drawable.ic_image), "Add image")
+                        }
                         IconButton(onClick = addTodo) { Icon(painterResource(R.drawable.ic_circle_check), "Add to-do") }
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 12.dp))
@@ -365,6 +412,70 @@ private fun ReminderForm(
         },
         dismissButton = { TextButton(onClick = { askDelete = false }) { Text("Cancel") } },
     )
+}
+
+/** Copies a picked picture into the app as the editor does; its image id, or null when it can't be read. */
+private suspend fun importImage(app: App, uri: Uri): String? = withContext(Dispatchers.IO) {
+    val id = UUID.randomUUID().toString()
+    val tmp = app.incomingFile(id)
+    runCatching {
+        app.contentResolver.openInputStream(uri)!!.use { input -> tmp.outputStream().use { input.copyTo(it) } }
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(tmp.path, o)
+        check(o.outWidth > 0) { "Not an image" }
+        val name = app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        app.saveAttachment(
+            "images",
+            JSONObject().put("id", id).put("name", name ?: "image").put("size", tmp.length()).put("width", o.outWidth).put("height", o.outHeight)
+                .put("createdAt", System.currentTimeMillis()).put("type", app.contentResolver.getType(uri) ?: o.outMimeType ?: "image/png"),
+        )
+        id
+    }.onFailure { tmp.delete() }.getOrNull()
+}
+
+/** A picture from the app's files, decoded no larger than [px] on its short side needs; null until loaded or when it can't be read. */
+@Composable
+private fun rememberPicture(app: App, id: String, px: Int): ImageBitmap? = produceState<ImageBitmap?>(null, id, px) {
+    value = withContext(Dispatchers.IO) {
+        val f = File(File(app.filesDir, "blobs"), id)
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.path, o)
+        var sample = 1
+        while (minOf(o.outWidth, o.outHeight) / (sample * 2) >= px) sample *= 2
+        BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+    }
+}.value
+
+/** A picture as a rounded square [size] wide. Tapping it opens it full screen, unless [onClick] is given. */
+@Composable
+fun Thumb(app: App, id: String, size: Dp, onClick: (() -> Unit)? = null) {
+    val bitmap = rememberPicture(app, id, with(LocalDensity.current) { size.roundToPx() })
+    var viewing by rememberSaveable { mutableStateOf(false) }
+    Surface(onClick = onClick ?: { viewing = true }, modifier = Modifier.size(size), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+        bitmap?.let { Image(it, "Open image", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    }
+    if (viewing) PictureViewer(app, id) { viewing = false }
+}
+
+/** A picture over a black screen; pinch to zoom, drag when zoomed, tap or back to close. */
+@Composable
+private fun PictureViewer(app: App, id: String, onClose: () -> Unit) = Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    val screen = LocalWindowInfo.current.containerSize
+    val bitmap = rememberPicture(app, id, minOf(screen.width, screen.height))
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    val zoom = rememberTransformableState { z, pan, _ ->
+        scale = (scale * z).coerceIn(1f, 5f)
+        offset = if (scale == 1f) Offset.Zero else offset + pan * scale
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black).transformable(zoom).clickable(interactionSource = null, indication = null, onClick = onClose), contentAlignment = Alignment.Center) {
+        bitmap?.let {
+            Image(it, null, Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y }, contentScale = ContentScale.Fit)
+        }
+        IconButton(onClick = onClose, Modifier.align(Alignment.TopEnd).systemBarsPadding().padding(8.dp)) {
+            Icon(Icons.Default.Close, "Close image", tint = Color.White)
+        }
+    }
 }
 
 /** A note attached to a reminder: its title, and a preview of its text unless [compact]. Tapping opens it; [onRemove] detaches it. */

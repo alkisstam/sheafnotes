@@ -1,9 +1,13 @@
-import { ArrowLeft, Bell, CalendarDays, CircleCheck, Clock, FileText, ListPlus, Pencil, Plus, Repeat, SquareCheck, Star, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Bell, CalendarDays, CircleCheck, Clock, FileText, ImagePlus, ListPlus, Pencil, Plus, Repeat, SquareCheck, Star, Trash2, X } from 'lucide-react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Lightbox, useObjectUrl } from '../editor/ImageBlock';
+import { db } from '../lib/db';
 import { deleteReminder, saveReminder, setReminderDone, patchNote, tickReminder, setTaskAttrs, trashNotes } from '../lib/actions';
 import { dueLabel, firstDayOfWeek } from '../lib/dates';
+import { importImage, looksLikeImage } from '../lib/images';
 import { askToNotify } from '../lib/notify';
-import { formatAt, groupReminders, parseAt, reminderItems, scheduledSections, taskAt, type ReminderItem } from '../lib/reminders';
+import { formatAt, groupReminders, parseAt, reminderItems, scheduledSections, taskAt, topImages, type ReminderItem } from '../lib/reminders';
 import { store, useStore, type ReminderEdit } from '../lib/store';
 import { extractTasks } from '../lib/tasks';
 import type { Note } from '../lib/types';
@@ -48,6 +52,49 @@ function NoteCard({ note, compact, onRemove }: { note: Note; compact?: boolean; 
           <X size={13} />
         </button>
       )}
+    </span>
+  );
+}
+
+/** A reminder picture as a thumbnail; clicking it opens it full screen. */
+function ReminderImage({ id, onRemove }: { id: string; onRemove?: () => void }) {
+  const image = useLiveQuery(() => db.images.get(id), [id]);
+  const url = useObjectUrl(image?.blob);
+  const [open, setOpen] = useState(false);
+  if (!url) return null;
+  return (
+    <span className="reminder-image-wrap">
+      <button
+        type="button"
+        className="reminder-image"
+        aria-label={`Open ${image?.name ?? 'image'}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen(true);
+        }}
+      >
+        <img src={url} alt="" draggable={false} />
+      </button>
+      {onRemove && (
+        <button type="button" className="icon-btn small reminder-image-remove" aria-label="Remove image" title="Remove image" onClick={onRemove}>
+          <X size={12} />
+        </button>
+      )}
+      {/* Inside the row and the form in React's tree, so its clicks and keys must not reach them. */}
+      {open && (
+        <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <Lightbox src={url} alt={image?.name ?? ''} close={() => setOpen(false)} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+function ReminderImages({ ids, big, onRemove }: { ids: string[]; big?: boolean; onRemove?: (id: string) => void }) {
+  if (!ids.length) return null;
+  return (
+    <span className="reminder-images" data-big={big}>
+      {(big ? ids : ids.slice(0, 4)).map((id) => <ReminderImage key={id} id={id} onRemove={onRemove && (() => onRemove(id))} />)}
     </span>
   );
 }
@@ -98,6 +145,7 @@ export function ReminderRow({ r, active, sel: given }: { r: ReminderItem; active
           {atLabel(r.at)}
           {r.repeat && <Repeat size={11} aria-label={`Repeats ${r.repeat}`} />}
         </span>
+        <ReminderImages ids={r.images} />
         {r.ref && <NoteCard note={r.ref} compact />}
       </div>
       <MenuPopup items={items} rect={ctx} onClose={() => setCtx(null)} />
@@ -287,6 +335,8 @@ function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; no
   const [title, setTitle] = useState(init.title);
   const [ref, setRef] = useState(init.ref);
   const [todos, setTodos] = useState(init.todos);
+  const [images, setImages] = useState(() => (init.note ? topImages(init.note) : []));
+  const fileRef = useRef<HTMLInputElement>(null);
   const [day, setDay] = useState(formatAt(init.at).slice(0, 10));
   const [time, setTime] = useState(formatAt(init.at).slice(11));
   const [repeat, setRepeat] = useState<string | null>(init.note?.repeat ?? null);
@@ -318,7 +368,7 @@ function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; no
   const save = () => {
     if (!title.trim()) return;
     askToNotify();
-    void saveReminder(edit, { title: title.trim(), at: `${day}T${time || '09:00'}`, repeat, favorite, noteRef: ref, todos });
+    void saveReminder(edit, { title: title.trim(), at: `${day}T${time || '09:00'}`, repeat, favorite, noteRef: ref, todos, images });
     if (onEdit) onEdit(false);
     else close();
   };
@@ -403,9 +453,36 @@ function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; no
                     />
                   </div>
                 ))}
-                {!ro && <button type="button" className="link-btn reminder-add-todo" onClick={addTodo}><ListPlus size={13} /> Add to-do</button>}
+                {!ro && (
+                  <span className="reminder-add-row">
+                    <button type="button" className="link-btn reminder-add-todo" onClick={addTodo}><ListPlus size={13} /> Add to-do</button>
+                    <button type="button" className="link-btn reminder-add-todo" onClick={() => fileRef.current?.click()}><ImagePlus size={13} /> Add image</button>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      hidden
+                      onChange={(e) => {
+                        const files = [...(e.target.files ?? [])].filter(looksLikeImage);
+                        e.target.value = '';
+                        void (async () => {
+                          for (const f of files) {
+                            try {
+                              const image = await importImage(f);
+                              setImages((prev) => [...prev, image.id]);
+                            } catch (err) {
+                              store.getState().showToast({ message: (err as Error).message });
+                            }
+                          }
+                        })();
+                      }}
+                    />
+                  </span>
+                )}
               </div>
             )}
+            {!isTask && <ReminderImages ids={images} big onRemove={ro ? undefined : (id) => setImages(images.filter((x) => x !== id))} />}
             <div className="reminder-option">
               <CalendarDays size={16} />
               <button type="button" disabled={ro} aria-expanded={open === 'date'} onClick={() => setOpen(open === 'date' ? null : 'date')}>{dueLabel(day)}</button>

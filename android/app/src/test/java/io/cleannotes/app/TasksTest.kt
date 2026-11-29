@@ -169,4 +169,18 @@ class TasksTest {
         assertEquals(null, reminderItems(listOf(row("r", JSONObject(reminder.toString())), row("n", JSONObject().put("trashedAt", 3)))).single().ref)
         assertEquals(null, linkedReminder(listOf(row("r", JSONObject(reminder.toString()).put("doneAt", 1))), "n"))
     }
+
+    @Test fun aReminderCardCarriesItsUntimedTodosAndImages() {
+        val timed = task("t", "Call", due = "2026-11-20").apply { getJSONObject("attrs").put("remind", "10:00") }
+        val image = JSONObject().put("type", "noteImage").put("attrs", JSONObject().put("imageId", "img"))
+        val content = JSONObject().put("type", "doc").put("content", JSONArray().put(list(task("u", "Milk"), timed)).put(image))
+        fun row(kind: String) = noteRow(JSONObject().put("id", kind).put("title", kind).put("content", content).put("kind", kind).put("remindAt", "2026-11-20T09:00")
+            .put("pinned", false).put("updatedAt", 1).put("trashedAt", JSONObject.NULL).put("notebookId", JSONObject.NULL).put("tags", JSONArray()))
+        val own = reminderItems(listOf(row("reminder"))).single { it.taskId == null }
+        assertEquals(listOf("Milk"), own.todos.map { it.text })
+        assertEquals(listOf("img"), own.images)
+        // A plain note's reminder card shows the note itself instead.
+        val note = reminderItems(listOf(row("note"))).single { it.taskId == null }
+        assertEquals(emptyList<TaskRef>() to emptyList<String>(), note.todos to note.images)
+    }
 }

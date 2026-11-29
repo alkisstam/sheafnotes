@@ -299,6 +299,12 @@ describe('reminders', () => {
     expect(linkedReminder([{ ...r, doneAt: 1 }], 'n')).toBeUndefined();
   });
 
+  it("puts a reminder note's own pictures on its card", () => {
+    const content = { type: 'doc', content: [{ type: 'noteImage', attrs: { imageId: 'img' } }, { type: 'paragraph' }] };
+    expect(reminderItems([note('r', { remindAt: '2026-11-20T09:00', content })])[0].images).toEqual(['img']);
+    expect(reminderItems([note('n', { kind: 'note', remindAt: '2026-11-20T09:00', content })])[0].images).toEqual([]);
+  });
+
   it('lists to-do reminders, and a reminder note fires for its attached note', () => {
     const content = { type: 'doc', content: [{ type: 'taskList', content: [todo('t', 'Call', '2026-11-20', '15:00')] }] };
     const n = note('n', { kind: 'note', content });

@@ -44,6 +44,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -71,6 +79,8 @@ val LocalShared = staticCompositionLocalOf<SharedTransitionScope?> { null }
 val LocalNoteAnim = staticCompositionLocalOf<AnimatedVisibilityScope?> { null }
 // "<note id>|<where>" of the item tapped to open a note, so its note grows out of that item and shrinks back into it.
 val LocalOpenFrom = staticCompositionLocalOf { mutableStateOf("") }
+// True while a back gesture that returns to the list is held, and until its closing animation ends, so the list shows behind.
+val LocalBackPeek = staticCompositionLocalOf { mutableStateOf(false) }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -175,6 +185,10 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
     val dailyDay = rememberSaveable { mutableStateOf(dateKey()) }
     val paired by app.sync.paired.collectAsState()
     val openFrom = rememberSaveable { mutableStateOf("") }
+    val peeking = remember { mutableStateOf(false) }
+    // The list as last drawn at rest, and a picture of it taken when a note covers it, drawn behind a note being swiped back.
+    val listLayer = rememberGraphicsLayer()
+    var listShot by remember { mutableStateOf<ImageBitmap?>(null) }
     val runSync = {
         if (!syncing && paired) scope.launch {
             syncing = true
@@ -248,11 +262,22 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
         // Keyed on open-or-not, so moving between notes swaps them without the card animation.
         // The reminder editor is in here too, so it grows out of its card as a note does.
         val screen = if (reminderId != null) "reminder:$reminderId/$reminderTask" else openId?.let { "note:$it" }
-        AnimatedContent(screen, contentKey = { it?.substringBefore(':') }, transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) }, label = "note") { target ->
+        val transition = updateTransition(screen, label = "note")
+        LaunchedEffect(screen != null) {
+            if (screen != null && listShot == null && listLayer.size.width > 0) listShot = listLayer.toImageBitmap()
+        }
+        LaunchedEffect(transition.isRunning) {
+            if (transition.isRunning) return@LaunchedEffect
+            peeking.value = false
+            if (screen == null) listShot = null
+        }
+        Box(Modifier.fillMaxSize()) {
+        if (peeking.value) listShot?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
+        transition.AnimatedContent(contentKey = { it?.substringBefore(':') }, transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) }) { target ->
             val id = target?.takeIf { it.startsWith("note:") }?.removePrefix("note:")
-            CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalNoteAnim provides this, LocalOpenFrom provides openFrom) {
+            CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalNoteAnim provides this, LocalOpenFrom provides openFrom, LocalBackPeek provides peeking) {
                 if (target?.startsWith("reminder:") == true) {
-                    val back = Modifier.predictiveBack { if (fromWidget) activity?.finish() else reminderId = null }
+                    val back = Modifier.predictiveBack(peek = openId == null && !fromWidget) { if (fromWidget) activity?.finish() else reminderId = null }
                     key(target) { Box(back) {
                         ReminderScreen(
                             app, reminderId.takeIf { it != "new" && it != "task" }, reminderAttach,
@@ -265,7 +290,7 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
                     // Keyed, so switching to another note (a new sub-note) builds a fresh editor for it.
                     key(id) {
                         NoteScreen(
-                            app, id, view.removePrefix("tag:").takeIf { view.startsWith("tag:") }, openPdf,
+                            app, id, view.removePrefix("tag:").takeIf { view.startsWith("tag:") }, openPdf, peekBack = trail.isEmpty() && !fromWidget,
                             onClose = { if (fromWidget && trail.isEmpty()) activity?.finish() else { openId = trail.lastOrNull(); trail = trail.dropLast(1); openPdf = null } },
                             onOpenTag = { fromWidget = false; openId = null; trail = emptyList(); view = "tag:$it" },
                             onOpenNote = { openId = it },
@@ -276,6 +301,9 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
                         )
                     }
                 } else {
+                    // Recorded only at rest, so the picture never misses the card a note is growing out of.
+                    val still = transition.currentState == transition.targetState
+                    Box(Modifier.drawWithContent { if (still) { listLayer.record { this@drawWithContent.drawContent() }; drawLayer(listLayer) } else drawContent() }) {
                     NoteList(
                         app, syncing, snackbar, view, notes, listState, gridState, dailyDay,
                         onView = { view = it },
@@ -295,8 +323,10 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
                         onEditTask = remindTask,
                         onRemindNote = { openFrom.value = ""; remindNote(it) },
                     )
+                    }
                 }
             }
+        }
         }
     }
 }
@@ -318,10 +348,11 @@ fun animationsOff(): Boolean {
 /**
  * Back for a whole screen: while the gesture is held the screen shrinks toward the far edge with rounded corners, as the
  * system does between apps; [onBack] runs when it is let go, and a cancelled gesture springs back. Call it where a
- * BackHandler would go, since handlers composed later take precedence.
+ * BackHandler would go, since handlers composed later take precedence. With [peek], the list shows behind while it is held.
  */
 @Composable
-fun Modifier.predictiveBack(enabled: Boolean = true, onBack: () -> Unit): Modifier {
+fun Modifier.predictiveBack(enabled: Boolean = true, peek: Boolean = false, onBack: () -> Unit): Modifier {
+    val peeking = LocalBackPeek.current
     val progress = remember { Animatable(0f) }
     var fromLeft by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
@@ -332,18 +363,21 @@ fun Modifier.predictiveBack(enabled: Boolean = true, onBack: () -> Unit): Modifi
         try {
             events.collect { e ->
                 fromLeft = e.swipeEdge == BackEventCompat.EDGE_LEFT
+                if (peek) peeking.value = true
                 if (!still) progress.snapTo(e.progress)
             }
             back()
             // For screens that stay (the note closing its PDF viewer); one that leaves is gone before this matters.
             scope.launch { progress.animateTo(0f, spring) }
         } catch (e: CancellationException) {
+            if (peek) peeking.value = false
             scope.launch { progress.animateTo(0f, spring) }
             throw e
         }
     }
     return graphicsLayer {
-        val p = progress.value
+        // Eased, so the screen behind shows from the first few millimetres of the swipe.
+        val p = 1f - (1f - progress.value).let { it * it * it }
         if (p <= 0f) return@graphicsLayer
         val s = 1f - .1f * p
         scaleX = s

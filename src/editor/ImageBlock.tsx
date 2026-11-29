@@ -23,7 +23,7 @@ const ALIGNS = [
 // Two images beside each other still fit on one line at this width.
 const SIDE_WIDTH = 45;
 
-function useObjectUrl(blob?: Blob) {
+export function useObjectUrl(blob?: Blob) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!blob) return;
@@ -40,7 +40,7 @@ export const viewerHooks = { onChange: null as ((open: boolean) => void) | null,
 /** Wheel steps as big as the PDF viewer's zoom buttons at most; trackpad pinches send small ones. */
 const wheelFactor = (deltaY: number) => Math.exp(-Math.max(-20, Math.min(20, deltaY)) * 0.01);
 
-function Lightbox({ src, alt, close }: { src: string; alt: string; close: () => void }) {
+export function Lightbox({ src, alt, close }: { src: string; alt: string; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const img = useRef<HTMLImageElement>(null);
   const view = useRef({ s: 1, x: 0, y: 0 });
