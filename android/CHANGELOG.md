@@ -1,5 +1,17 @@
 # Changelog — Android app
 
+## 1.9.0 — 2026-11-29
+
+### Added
+- Reminder cards show the reminder's to-dos, which can be ticked right on the card.
+- Reminders can hold images: the image button in a reminder adds photos, shown as thumbnails on its card and in the reminder. Tapping one opens it full screen, with pinch to zoom.
+
+### Changed
+- Swiping back from a note or reminder shows the list behind it from the start of the gesture.
+
+### Fixed
+- Images and PDFs that were added and then removed, or picked for a reminder that was cancelled, no longer take up space; they are cleared when the app starts.
+
 ## 1.8.1 — 2026-11-28
 
 ### Fixed

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0 — 2026-11-29
+
+### Added
+- Reminders can hold images: Add image in a reminder adds pictures, shown as thumbnails on its card and in the reminder. Clicking one opens it full screen.
+
+### Fixed
+- Images and PDFs that were added and then removed, or picked for a reminder that was cancelled, no longer take up space; they are cleared when the app starts.
+
 ## 1.5.0 — 2026-11-25
 
 ### Added
