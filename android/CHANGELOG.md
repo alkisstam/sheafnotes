@@ -1,5 +1,20 @@
 # Changelog — Android app
 
+## 1.10.0 — 2026-11-30
+
+### Added
+- Today has a day and week calendar. A floating pill at the bottom switches between Month, Week and Day; it hides while scrolling down and comes back on the way up.
+- In the calendar, tap an empty slot, or hold and drag over a stretch of time, to add a reminder or to-do there; More… opens the full reminder form with the time filled in.
+- Long-press a reminder in the calendar to pick it: drag to move it, also to another day in the week, or drag the handles on its top and bottom edges to change when it starts and ends.
+- To-dos with a date but no time show in an all-day row above the calendar.
+- On wide screens and in landscape, the list and the open note sit side by side; with no note open in Today, the week or day calendar shows beside the list.
+- Settings → Reminders can delete completed reminders after 7, 15 or 30 days.
+
+### Changed
+- Reminders are part of Today: the Today, Scheduled and Completed tiles sit under the month calendar and show their lists when picked.
+- Today's + button in the top bar adds a reminder or opens the daily note, in place of the floating button.
+- Today's daily note card is hidden while the note is empty.
+
 ## 1.9.0 — 2026-11-29
 
 ### Added
