@@ -66,6 +66,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -80,6 +95,12 @@ val LocalNoteAnim = staticCompositionLocalOf<AnimatedVisibilityScope?> { null }
 // "<note id>|<where>" of the item tapped to open a note, so its note grows out of that item and shrinks back into it.
 val LocalOpenFrom = staticCompositionLocalOf { mutableStateOf("") }
 // True while a back gesture that returns to the list is held, and until its closing animation ends, so the list shows behind.
+/** The note open beside the list on wide screens, so its card shows as picked. */
+val LocalOpenNote = compositionLocalOf<String?> { null }
+
+val SPLIT_WIDTH = 700.dp
+val SIDEBAR_WIDTH = 1200.dp
+
 val LocalBackPeek = staticCompositionLocalOf { mutableStateOf(false) }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -189,6 +210,9 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
     // The list as last drawn at rest, and a picture of it taken when a note covers it, drawn behind a note being swiped back.
     val listLayer = rememberGraphicsLayer()
     var listShot by remember { mutableStateOf<ImageBitmap?>(null) }
+    val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    // From here the list stays beside the open note.
+    val split = width >= SPLIT_WIDTH
     val runSync = {
         if (!syncing && paired) scope.launch {
             syncing = true
@@ -257,6 +281,76 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
         Box(Modifier.predictiveBack { view = "all" }) { TrashScreen(app, onBack = { view = "all" }) }
     } else if (connecting) {
         Box(Modifier.predictiveBack { connecting = false }) { PairScreen(app.sync, onBack = { connecting = false }) }
+    } else {
+    // The editor, a note, or the list; on wide screens the list stays beside the note and the editor is a pop-up.
+    val reminderPane = @Composable {
+        ReminderScreen(
+            app, reminderId.takeIf { it != "new" && it != "task" }, reminderAttach,
+            reminderTask?.takeIf { reminderId == "task" }?.split('/')?.let { it[0] to it[1] },
+            onClose = { if (fromWidget) activity?.finish() else reminderId = null },
+            onOpenNote = { reminderId = null; trail = emptyList(); openPdf = null; openId = it },
+        )
+    }
+    val notePane = @Composable { id: String ->
+        // Keyed, so switching to another note (a new sub-note) builds a fresh editor for it.
+        key(id) {
+            NoteScreen(
+                app, id, view.removePrefix("tag:").takeIf { view.startsWith("tag:") }, openPdf, peekBack = trail.isEmpty() && !fromWidget && !split,
+                onClose = { if (fromWidget && trail.isEmpty()) activity?.finish() else { openId = trail.lastOrNull(); trail = trail.dropLast(1); openPdf = null } },
+                onOpenTag = { fromWidget = false; openId = null; trail = emptyList(); view = "tag:$it" },
+                onOpenNote = { openId = it },
+                onFollowLink = { trail = trail + id; openId = it; openPdf = null },
+                // Opened from inside a note, so there is no card to grow out of.
+                onRemindNote = { openFrom.value = ""; remindNote(it) },
+                onRemindTask = { n, t -> openFrom.value = ""; remindTask(n, t) },
+            )
+        }
+    }
+    val listPane = @Composable {
+        NoteList(
+            app, syncing, snackbar, view, notes, listState, gridState, dailyDay,
+            onView = { view = it },
+            onSync = { runSync() },
+            onOpen = { trail = emptyList(); openPdf = null; openId = it },
+            onOpenPdf = { note, target -> openPdf = target; openId = note },
+            onNew = { nb, tag ->
+                scope.launch {
+                    val id = app.newNote(nb, tag)
+                    // The new note grows out of the + button, as a card's note grows out of the card.
+                    openFrom.value = "$id|fab"
+                    openId = id
+                }
+            },
+            onNewReminder = { reminderAttach = null; reminderTask = null; reminderId = "new" },
+            onEditReminder = { reminderAttach = null; reminderTask = null; reminderId = it },
+            onEditTask = remindTask,
+            onRemindNote = { openFrom.value = ""; remindNote(it) },
+        )
+    }
+    if (split) {
+        CompositionLocalProvider(LocalOpenFrom provides openFrom, LocalBackPeek provides peeking, LocalOpenNote provides openId) {
+            Row(Modifier.fillMaxSize()) {
+                // Sidebar and list from 1200dp, as the list keeps its own permanent drawer there.
+                Box(Modifier.width(if (width >= SIDEBAR_WIDTH) 640.dp else 340.dp).fillMaxHeight()) { listPane() }
+                VerticalDivider()
+                Box(Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.background)) {
+                    openId?.let { notePane(it) } ?: Text(
+                        "Pick a note, or begin a new one",
+                        Modifier.align(Alignment.Center),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            }
+            if (reminderId != null) Dialog(
+                { if (fromWidget) activity?.finish() else reminderId = null },
+                DialogProperties(usePlatformDefaultWidth = false),
+            ) {
+                Surface(Modifier.widthIn(max = 560.dp).fillMaxWidth(.9f).fillMaxHeight(.9f), RoundedCornerShape(28.dp)) {
+                    key(reminderId, reminderTask) { reminderPane() }
+                }
+            }
+        }
     } else @OptIn(ExperimentalSharedTransitionApi::class) SharedTransitionLayout {
         val motion = MaterialTheme.motionScheme
         // Keyed on open-or-not, so moving between notes swaps them without the card animation.
@@ -278,56 +372,20 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
             CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalNoteAnim provides this, LocalOpenFrom provides openFrom, LocalBackPeek provides peeking) {
                 if (target?.startsWith("reminder:") == true) {
                     val back = Modifier.predictiveBack(peek = openId == null && !fromWidget) { if (fromWidget) activity?.finish() else reminderId = null }
-                    key(target) { Box(back) {
-                        ReminderScreen(
-                            app, reminderId.takeIf { it != "new" && it != "task" }, reminderAttach,
-                            reminderTask?.takeIf { reminderId == "task" }?.split('/')?.let { it[0] to it[1] },
-                            onClose = { if (fromWidget) activity?.finish() else reminderId = null },
-                            onOpenNote = { reminderId = null; trail = emptyList(); openPdf = null; openId = it },
-                        )
-                    } }
+                    key(target) { Box(back) { reminderPane() } }
                 } else if (id != null) {
-                    // Keyed, so switching to another note (a new sub-note) builds a fresh editor for it.
-                    key(id) {
-                        NoteScreen(
-                            app, id, view.removePrefix("tag:").takeIf { view.startsWith("tag:") }, openPdf, peekBack = trail.isEmpty() && !fromWidget,
-                            onClose = { if (fromWidget && trail.isEmpty()) activity?.finish() else { openId = trail.lastOrNull(); trail = trail.dropLast(1); openPdf = null } },
-                            onOpenTag = { fromWidget = false; openId = null; trail = emptyList(); view = "tag:$it" },
-                            onOpenNote = { openId = it },
-                            onFollowLink = { trail = trail + id; openId = it; openPdf = null },
-                            // Opened from inside a note, so there is no card to grow out of.
-                            onRemindNote = { openFrom.value = ""; remindNote(it) },
-                            onRemindTask = { n, t -> openFrom.value = ""; remindTask(n, t) },
-                        )
-                    }
+                    notePane(id)
                 } else {
                     // Recorded only at rest, so the picture never misses the card a note is growing out of.
                     val still = transition.currentState == transition.targetState
                     Box(Modifier.drawWithContent { if (still) { listLayer.record { this@drawWithContent.drawContent() }; drawLayer(listLayer) } else drawContent() }) {
-                    NoteList(
-                        app, syncing, snackbar, view, notes, listState, gridState, dailyDay,
-                        onView = { view = it },
-                        onSync = { runSync() },
-                        onOpen = { openId = it },
-                        onOpenPdf = { note, target -> openPdf = target; openId = note },
-                        onNew = { nb, tag ->
-                            scope.launch {
-                                val id = app.newNote(nb, tag)
-                                // The new note grows out of the + button, as a card's note grows out of the card.
-                                openFrom.value = "$id|fab"
-                                openId = id
-                            }
-                        },
-                        onNewReminder = { reminderAttach = null; reminderTask = null; reminderId = "new" },
-                        onEditReminder = { reminderAttach = null; reminderTask = null; reminderId = it },
-                        onEditTask = remindTask,
-                        onRemindNote = { openFrom.value = ""; remindNote(it) },
-                    )
+                        listPane()
                     }
                 }
             }
         }
         }
+    }
     }
 }
 

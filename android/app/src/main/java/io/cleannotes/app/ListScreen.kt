@@ -246,7 +246,8 @@ fun NoteList(
     BackHandler(selecting && !drawer.isOpen) { selected = null }
     BackHandler(fabOpen && !drawer.isOpen) { fabOpen = false }
     // Wide screens keep the sidebar open beside the list, as the web does; phones slide it in.
-    val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 840.dp
+    val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= SIDEBAR_WIDTH
+    val openNote = LocalOpenNote.current
     val motion = MaterialTheme.motionScheme
     val sheet: @Composable () -> Unit = {
             run {
@@ -495,7 +496,7 @@ fun NoteList(
                                             drawRect(c, Offset((k * 12 + 4).dp.toPx(), 0f), Size(3.dp.toPx(), bottom))
                                         }
                                     }.padding(start = (depth * 12).dp)) {
-                                        val on = selecting && note.id in selected.orEmpty()
+                                        val on = if (selecting) note.id in selected.orEmpty() else note.id == openNote
                                         val corner by animateDpAsState(if (on) 28.dp else 16.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "cardCorner")
                                         val fill by animateColorAsState(if (on) MaterialTheme.colorScheme.secondaryContainer else bg ?: MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.motionScheme.fastEffectsSpec(), label = "cardFill")
                                         Surface(Modifier.noteBounds("${note.id}|list", 16.dp), shape = RoundedCornerShape(corner), color = fill) {
@@ -532,7 +533,7 @@ fun NoteList(
                                 rails.forEachIndexed { k, c -> drawRect(c, Offset((k * 20 + 10).dp.toPx(), 0f), Size(3.dp.toPx(), size.height)) }
                             }.padding(start = (depth * 20).dp)) {
                             Box {
-                            val on = selecting && note.id in selected.orEmpty()
+                            val on = if (selecting) note.id in selected.orEmpty() else note.id == openNote
                             val fill by animateColorAsState(if (on) MaterialTheme.colorScheme.secondaryContainer else bg ?: Color.Transparent, MaterialTheme.motionScheme.fastEffectsSpec(), label = "rowFill")
                             Column(Modifier.fillMaxWidth().noteBounds("${note.id}|list", 0.dp).drawBehind { drawRect(fill) }.combinedClickable(onClick = { if (selecting) toggleSelected(note.id) else { from.value = "${note.id}|list"; onOpen(note.id) } }, onLongClick = {
                                 if (!selecting) {
