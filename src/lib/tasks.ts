@@ -16,13 +16,14 @@ export function extractTasks(note: Pick<Note, 'id' | 'title' | 'content'>): Task
       done: Boolean(n.attrs.checked),
       due: n.attrs.due ?? null,
       remind: n.attrs.remind ?? null,
+      minutes: n.attrs.minutes ?? null,
     });
   });
   return tasks;
 }
 
 /** Returns a copy of the document with one task's attributes changed. */
-export function patchTask(doc: JSONContent, id: string, attrs: { checked?: boolean; due?: string | null; remind?: string | null }): JSONContent {
+export function patchTask(doc: JSONContent, id: string, attrs: { checked?: boolean; due?: string | null; remind?: string | null; minutes?: number | null }): JSONContent {
   const copy: JSONContent = structuredClone(doc);
   walkDoc(copy, (n) => {
     if (n.type === 'taskItem' && n.attrs?.id === id) n.attrs = { ...n.attrs, ...attrs };

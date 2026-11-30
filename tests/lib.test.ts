@@ -334,4 +334,11 @@ describe('agenda helpers', () => {
     expect(out.get(c)).toEqual([0, 2]);
     expect(out.get(d)).toEqual([0, 1]);
   });
+
+  it('laneItems counts a long item for its whole length', () => {
+    const long = { at: parseAt('2026-11-30T09:00')!, minutes: 120 };
+    const later = { at: parseAt('2026-11-30T10:30')! };
+    const out = new Map(laneItems([long, later]).map((x) => [x.item, [x.lane, x.lanes]]));
+    expect(out.get(later)).toEqual([1, 2]);
+  });
 });

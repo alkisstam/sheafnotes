@@ -193,9 +193,9 @@ describe('nestNote', () => {
 
 describe('quickAddTask', () => {
   it('adds a to-do with a reminder time to the given day', async () => {
-    await quickAddTask('Call bank', '2026-12-03', '2026-12-03', '10:30');
+    await quickAddTask('Call bank', '2026-12-03', '2026-12-03', '10:30', 60);
     const note = await getOrCreateDaily('2026-12-03');
     const t = extractTasks(note).find((x) => x.text === 'Call bank');
-    expect(t).toMatchObject({ due: '2026-12-03', remind: '10:30', done: false });
+    expect(t).toMatchObject({ due: '2026-12-03', remind: '10:30', minutes: 60, done: false });
   });
 });

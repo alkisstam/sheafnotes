@@ -294,7 +294,7 @@ export async function openDaily(date: string = dateKey(), asNote = false) {
   if (!asNote) s.showDayCalendar();
 }
 
-export async function setTaskAttrs(noteId: string, taskId: string, attrs: { checked?: boolean; due?: string | null; remind?: string | null }) {
+export async function setTaskAttrs(noteId: string, taskId: string, attrs: { checked?: boolean; due?: string | null; remind?: string | null; minutes?: number | null }) {
   flushEditor();
   const note = await db.notes.get(noteId);
   if (!note) return;
@@ -303,12 +303,12 @@ export async function setTaskAttrs(noteId: string, taskId: string, attrs: { chec
 }
 
 /** Adds a to-do to [day]'s daily note, with an optional reminder time "HH:MM". */
-export async function quickAddTask(text: string, due: string | null, day = dateKey(), remind: string | null = null) {
+export async function quickAddTask(text: string, due: string | null, day = dateKey(), remind: string | null = null, minutes: number | null = null) {
   flushEditor();
   const note = await getOrCreateDaily(day);
   const id = uid();
   let content = appendTask(note.content, id, text, due);
-  if (remind) content = patchTask(content, id, { remind });
+  if (remind) content = patchTask(content, id, { remind, minutes });
   await db.notes.update(note.id, { content, text: docText(content), writer: `tasks:${uid()}`, updatedAt: Date.now() });
 }
 
@@ -361,7 +361,7 @@ export async function remindNote(noteId: string) {
 }
 
 /** Saves the reminder editor: a reminder note, new or changed, or a to-do's own text, date and time. */
-export async function saveReminder(edit: ReminderEdit, r: { title: string; at: string; repeat: string | null; favorite: boolean; noteRef: string | null; todos: { id: string; text: string; done: boolean }[]; images: string[] }) {
+export async function saveReminder(edit: ReminderEdit, r: { title: string; at: string; repeat: string | null; favorite: boolean; noteRef: string | null; todos: { id: string; text: string; done: boolean }[]; images: string[]; minutes?: number }) {
   flushEditor();
   if (edit.task) {
     const { noteId, taskId } = edit.task;
@@ -383,7 +383,7 @@ export async function saveReminder(edit: ReminderEdit, r: { title: string; at: s
   }
   content = { ...content, content: [...(content.content ?? []), ...r.images.map((imageId) => ({ type: 'noteImage', attrs: { imageId, alt: '', width: 100 } }))] };
   if (!content.content?.length) content = emptyDoc();
-  const fields = { title: r.title, content, text: docText(content), remindAt: r.at, repeat: r.repeat, favorite: r.favorite, noteRef: r.noteRef };
+  const fields = { title: r.title, content, text: docText(content), remindAt: r.at, repeat: r.repeat, favorite: r.favorite, noteRef: r.noteRef, ...(r.minutes && { minutes: r.minutes }) };
   if (old) {
     // A new time makes a completed reminder active again.
     await db.notes.update(old.id, { ...fields, ...(old.remindAt !== r.at && { doneAt: null }), writer: `tasks:${uid()}`, updatedAt: Date.now() });

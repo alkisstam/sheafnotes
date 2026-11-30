@@ -28,6 +28,12 @@ export const TaskItemDue = TaskItem.extend({
         parseHTML: (el) => el.getAttribute('data-remind'),
         renderHTML: (attrs) => (attrs.remind ? { 'data-remind': attrs.remind } : {}),
       },
+      // Length on the Today calendar.
+      minutes: {
+        default: null,
+        parseHTML: (el) => Number(el.getAttribute('data-minutes')) || null,
+        renderHTML: (attrs) => (attrs.minutes ? { 'data-minutes': String(attrs.minutes) } : {}),
+      },
     };
   },
 

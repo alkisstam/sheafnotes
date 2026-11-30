@@ -370,7 +370,8 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
     else if (view.type === 'archive') out = live.filter((n) => n.archivedAt);
     else if (view.type === 'trash') out = notes.filter((n) => n.trashedAt);
     else if (view.type === 'daily') {
-      return live.filter((n) => n.kind === 'daily' && n.date === dailyDate);
+      // An empty daily note is left out; the calendar beside it opens the note.
+      return live.filter((n) => n.kind === 'daily' && n.date === dailyDate && (n.text.trim() || (n.content.content ?? []).some((b) => b.type !== 'paragraph' || b.content?.length)));
     }
     const cmp: Record<SortKey, (a: Note, b: Note) => number> = {
       updated: (a, b) => b.updatedAt - a.updatedAt,
@@ -497,7 +498,7 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
   } else {
     body = (
       <>
-        {view.type === 'daily' && <Calendar selected={dailyDate} marked={dates} onPick={(key) => void openDaily(key, store.getState().dayNote)} />}
+        {view.type === 'daily' && <Calendar selected={dailyDate} marked={dates} onPick={(key) => void openDaily(key)} />}
         {view.type === 'trash' && listed.length > 0 && (
           <div className="trash-bar">
             <span>Notes stay here until you delete them.</span>
@@ -519,7 +520,7 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
             </button>
           </div>
         )}
-        {listed.length ? (
+        {listed.length || dayReminders.length ? (
           <div className="list-scroll">
             {rows.map(({ note: n, depth, hasKids, rails }, i) => (
               <NoteRow

@@ -51,6 +51,8 @@ export interface ReminderItem {
   done: boolean;
   kind: Note['kind'];
   ref: Note | null;
+  /** Length on the Today calendar. */
+  minutes: number;
   /** A reminder note's own pictures, shown on its card. */
   images: string[];
 }
@@ -68,11 +70,11 @@ export function reminderItems(notes: Note[]): ReminderItem[] {
     const title = n.title.trim() || 'Untitled';
     const at = parseAt(n.remindAt);
     const own: ReminderItem[] = at
-      ? [{ key: n.id, noteId: n.id, taskId: null, title, at, repeat: n.repeat ?? null, favorite: Boolean(n.favorite), done: Boolean(n.doneAt), kind: n.kind, ref: byId.get(n.noteRef ?? '') ?? null, images: n.kind === 'reminder' ? topImages(n) : [] }]
+      ? [{ key: n.id, noteId: n.id, taskId: null, title, at, repeat: n.repeat ?? null, favorite: Boolean(n.favorite), done: Boolean(n.doneAt), kind: n.kind, ref: byId.get(n.noteRef ?? '') ?? null, minutes: n.minutes || 30, images: n.kind === 'reminder' ? topImages(n) : [] }]
       : [];
     const tasks = extractTasks(n).flatMap((t): ReminderItem[] => {
       const tAt = taskAt(t);
-      return tAt ? [{ key: n.id + t.id, noteId: n.id, taskId: t.id, title: t.text, at: tAt, repeat: null, favorite: false, done: t.done, kind: n.kind, ref: n.kind === 'reminder' ? null : n, images: [] }] : [];
+      return tAt ? [{ key: n.id + t.id, noteId: n.id, taskId: t.id, title: t.text, at: tAt, repeat: null, favorite: false, done: t.done, kind: n.kind, ref: n.kind === 'reminder' ? null : n, minutes: t.minutes || 30, images: [] }] : [];
     });
     return [...own, ...tasks];
   });
@@ -137,9 +139,8 @@ export function dueReminders(notes: Note[]): Due[] {
   });
 }
 
-/** Places items side by side where their half-hour blocks overlap: [lane] of [lanes] in their cluster. */
-export function laneItems<T extends { at: Date }>(items: T[]): { item: T; lane: number; lanes: number }[] {
-  const BLOCK = 30 * 60_000;
+/** Places items side by side where their times overlap: [lane] of [lanes] in their cluster. Short items count as half an hour. */
+export function laneItems<T extends { at: Date; minutes?: number }>(items: T[]): { item: T; lane: number; lanes: number }[] {
   const sorted = [...items].sort((a, b) => +a.at - +b.at);
   const out: { item: T; lane: number; lanes: number }[] = [];
   let cluster: { item: T; lane: number; lanes: number }[] = [];
@@ -153,6 +154,7 @@ export function laneItems<T extends { at: Date }>(items: T[]): { item: T; lane: 
   };
   for (const item of sorted) {
     const start = +item.at;
+    const BLOCK = Math.max(30, item.minutes ?? 30) * 60_000;
     if (start >= clusterEnd) flush();
     let lane = ends.findIndex((e) => e <= start);
     if (lane < 0) lane = ends.push(0) - 1;

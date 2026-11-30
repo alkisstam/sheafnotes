@@ -24,6 +24,8 @@ export interface Note {
   color?: string | null;
   /** Local "YYYY-MM-DDTHH:MM" when a reminder note (kind "reminder") fires. */
   remindAt?: string | null;
+  /** Length in minutes on the Today calendar; 30 when absent. */
+  minutes?: number | null;
   /** "daily", "weekly", "monthly" or "yearly", on reminder notes. */
   repeat?: string | null;
   /** Keeps a reminder at the top of its group. */
@@ -108,4 +110,6 @@ export interface TaskRef {
   due: string | null;
   /** "HH:MM" on the due date, when the to-do has a reminder. */
   remind?: string | null;
+  /** Length in minutes on the Today calendar. */
+  minutes?: number | null;
 }
