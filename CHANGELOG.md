@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.0 — 2026-11-30
+
+### Added
+- Today shows a day or week calendar beside the month. Click or drag on it to add a reminder or to-do at that time, drag items to reschedule them, and drag their bottom edge to change how long they last.
+- Settings → Reminders can delete completed reminders after 7, 15 or 30 days. They go to the Trash.
+
+### Changed
+- Reminders is now part of Today: Today, Scheduled and Completed sit under the month calendar, and the Reminders entry is gone from the sidebar.
+- The + button in Today offers New reminder and Daily note.
+- The reminder editor opens as a pop-up over the calendar or note, also from a note's Add reminder.
+- An empty daily note no longer shows a card in Today.
+
 ## 1.6.0 — 2026-11-29
 
 ### Added
