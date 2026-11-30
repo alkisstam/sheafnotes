@@ -115,6 +115,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
     var changing by remember { mutableStateOf(false) }
     val unlocked by app.lock.unlocked.collectAsState()
     var lockAfter by remember { mutableIntStateOf(app.lock.lockAfterMinutes) }
+    var purge by remember { mutableIntStateOf(app.purgeDays) }
     var hasPassword by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(unlocked) { hasPassword = app.lock.hasPassword() }
 
@@ -190,6 +191,16 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
                 }
                 Text(
                     "Locked notes are encrypted with AES-256. Their titles, tags and notebooks stay visible, and their PDFs and images are not encrypted. If you forget the password, locked notes cannot be recovered.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Section("Reminders") {
+                Text("Delete completed reminders", style = MaterialTheme.typography.labelLarge)
+                listOf(0 to "Never", 7 to "After 7 days", 15 to "After 15 days", 30 to "After 30 days").forEach { (days, label) ->
+                    Choice(label, purge == days) { app.purgeDays = days; purge = days }
+                }
+                Text(
+                    "Completed reminders go to the Trash. To-dos in notes are left alone.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

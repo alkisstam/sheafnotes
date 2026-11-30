@@ -70,11 +70,21 @@ class App : Application() {
         // Also schedules it for installs paired before background sync existed.
         if (sync.paired.value) SyncWorker.schedule(this)
         // Every change to the notes (edits, sync, ticks, trash) re-picks the next reminder.
-        scope.launch { db.dao().liveNotes().debounce(1000).collect { Reminders.schedule(this@App, it); updateWidgets(this@App) } }
+        scope.launch { db.dao().liveNotes().debounce(1000).collect { Reminders.schedule(this@App, it); updateWidgets(this@App); purgeDone(it) } }
         scope.launch { seedIfEmpty() }
         scope.launch { migrateReminders() }
         // Images and PDFs added and then removed, or picked for a reminder that was cancelled.
         scope.launch { sync.collectOrphans() }
+    }
+
+    /** Days after which completed reminders go to the Trash; 0 keeps them. Per device, as on the web. */
+    var purgeDays: Int
+        get() = ui.getInt("purgeDone", 0)
+        set(v) { ui.edit { putInt("purgeDone", v) }; scope.launch { purgeDone(db.dao().allNotes()) } }
+
+    private suspend fun purgeDone(notes: List<NoteRow>) {
+        val days = purgeDays
+        if (days > 0) staleDone(notes, days, System.currentTimeMillis()).forEach { trashNote(it) }
     }
 
     /** Old reminders on a note itself become reminder notes attached to it; see migratedReminder(). */

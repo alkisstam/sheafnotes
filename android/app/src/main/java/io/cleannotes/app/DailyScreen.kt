@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,12 +61,12 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 
-/** The Daily notes page: the web's calendar on top, then the picked day's note and the reminders due that day. */
+/** Today: the web's calendar on top, then the reminder tiles, then the picked day's note and reminders, or a picked tile's reminders. */
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 fun DailyBody(
     app: App, all: List<NoteRow>, colors: Map<String, String>, dailyDay: MutableState<String>, onOpen: (String) -> Unit, onEdit: (String) -> Unit,
-    onEditTask: (noteId: String, taskId: String) -> Unit, onRemindNote: (String) -> Unit,
+    onEditTask: (noteId: String, taskId: String) -> Unit, onRemindNote: (String) -> Unit, groups: ReminderGroups, onSelecting: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -81,8 +82,14 @@ fun DailyBody(
     }
     val note = all.firstOrNull { it.kind == "daily" && it.date == day && it.trashedAt == null }
     val from = LocalOpenFrom.current
+    var tab by rememberSaveable { mutableStateOf<String?>(null) }
+    val top: LazyListScope.() -> Unit = {
+        item(key = "calendar") { Calendar(today, day, marked) { day = it; tab = null } }
+        item(key = "tiles") { ReminderTiles(groups, tab) { tab = it } }
+    }
+    tab?.let { RemindersBody(app, groups, colors, it, top, onOpen, onEdit, onEditTask, onSelecting); return }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-        item { Calendar(today, day, marked) { day = it } }
+        top()
         item(key = "note:$day") {
             var pressed by remember { mutableStateOf(false) }
             Column(

@@ -128,6 +128,12 @@ fun reminderItems(notes: List<NoteRow>): List<ReminderItem> {
     }
 }
 
+/** Standalone reminders completed more than [days] days before [now]; to-dos and reminders on notes are left alone. */
+fun staleDone(notes: List<NoteRow>, days: Int, now: Long): List<String> = notes.filter { it.kind == "reminder" && it.trashedAt == null }.filter {
+    val done = JSONObject(it.raw).optLong("doneAt", 0)
+    done > 0 && done < now - days * 86_400_000L
+}.map { it.id }
+
 data class ReminderGroups(val today: List<ReminderItem>, val scheduled: List<ReminderItem>, val completed: List<ReminderItem>)
 
 fun groupReminders(items: List<ReminderItem>, today: LocalDate): ReminderGroups {

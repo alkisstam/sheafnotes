@@ -122,6 +122,22 @@ class TasksTest {
         assertEquals(null, advancedRemindAt(note("2026-11-10T18:30").put("repeat", JSONObject.NULL), now))
     }
 
+    @Test fun findsStandaloneRemindersCompletedBeforeTheCutoff() {
+        val day = 86_400_000L
+        val now = 100 * day
+        fun row(id: String, kind: String, raw: JSONObject) = noteRow(raw.put("id", id).put("title", id).put("content", JSONObject().put("type", "doc")).put("kind", kind)
+            .put("pinned", false).put("updatedAt", 1).put("trashedAt", raw.opt("trashedAt") ?: JSONObject.NULL).put("notebookId", JSONObject.NULL).put("tags", JSONArray()))
+        val notes = listOf(
+            row("old", "reminder", JSONObject().put("doneAt", now - 8 * day)),
+            row("fresh", "reminder", JSONObject().put("doneAt", now - 6 * day)),
+            row("open", "reminder", JSONObject().put("doneAt", JSONObject.NULL)),
+            row("trashed", "reminder", JSONObject().put("doneAt", 1).put("trashedAt", 2)),
+            row("plain", "note", JSONObject().put("doneAt", 1)),
+        )
+        assertEquals(listOf("old"), staleDone(notes, 7, now))
+        assertEquals(emptyList<String>(), staleDone(notes, 30, now))
+    }
+
     @Test fun groupsRemindersByDayAndDoneWithFavoritesFirst() {
         fun row(id: String, raw: JSONObject) = noteRow(raw.put("id", id).put("title", id).put("content", JSONObject().put("type", "doc")).put("kind", "reminder")
             .put("pinned", false).put("updatedAt", 1).put("trashedAt", JSONObject.NULL).put("notebookId", JSONObject.NULL).put("tags", JSONArray()))

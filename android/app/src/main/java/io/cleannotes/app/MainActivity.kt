@@ -186,6 +186,8 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
     val activity = LocalActivity.current
     // One key per view, matching View in src/lib/types.ts: "all", "trash", "nb:<id>", ...
     var view by rememberSaveable { mutableStateOf("all") }
+    // Reminders became part of Today.
+    if (view == "reminders") view = "daily"
     // A PDF to open with the note, when the note was opened from the PDFs list.
     var openPdf by rememberSaveable { mutableStateOf<String?>(null) }
     // Out here, so the list keeps its scroll while a note is open in its place, and has its notes on its first frame back.

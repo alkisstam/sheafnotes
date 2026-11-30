@@ -263,8 +263,7 @@ fun NoteList(
                         onClick = { pick(key) },
                     )
                     Item("All notes", R.drawable.ic_library, "all", listFor("all", all).size)
-                    Item("Today", R.drawable.ic_calendar_days, "daily")
-                    Item("Reminders", R.drawable.ic_bell, "reminders", reminderGroups.today.size + reminderGroups.scheduled.size)
+                    Item("Today", R.drawable.ic_calendar_days, "daily", reminderGroups.today.size + reminderGroups.scheduled.size)
                     Item("Tasks", R.drawable.ic_circle_check, "tasks", tasks.overdue.size + tasks.today.size + tasks.upcoming.size + tasks.someday.size)
                     Item("PDFs", R.drawable.ic_file_text, "pdfs")
                     Item("Pinned", R.drawable.ic_pin, "pinned", listFor("pinned", all).size)
@@ -345,9 +344,8 @@ fun NoteList(
                                     current?.name?.ifBlank { "Untitled" } ?: when (view) {
                                         "pinned" -> "Pinned"
                                         "archive" -> "Archive"
-                                        "daily" -> "Daily notes"
+                                        "daily" -> "Today"
                                         "tasks" -> "Tasks"
-                                        "reminders" -> "Reminders"
                                         "pdfs" -> "PDFs"
                                         else -> tag?.let { "#$it" } ?: "Notes"
                                     },
@@ -444,9 +442,8 @@ fun NoteList(
                     }) {
                     // Searching covers every view, as on the web.
                     if (query.isNotBlank()) SearchBody(app, all, query, onOpen, onOpenPdf)
-                    else if (view == "daily") DailyBody(app, all, colors, dailyDay, onOpen, onEditReminder, onEditTask, onRemindNote)
+                    else if (view == "daily") DailyBody(app, all, colors, dailyDay, onOpen, onEditReminder, onEditTask, onRemindNote, reminderGroups) { remindersSelecting = it }
                     else if (view == "tasks") TasksBody(app, tasks, onOpen)
-                    else if (view == "reminders") RemindersBody(app, reminderGroups, colors, onOpen, onEditReminder, onEditTask) { remindersSelecting = it }
                     else if (view == "pdfs") PdfsBody(app, all, onOpenPdf)
                     else {
                         val toggle = { id: String ->
@@ -617,13 +614,14 @@ fun NoteList(
             }
             // Outside the Scaffold, so the dim behind an open + menu covers the top bar too.
             FabScrim(fabOpen) { fabOpen = false }
-            // New notes only where they would show up, as on the web; reminders from there and from Reminders.
+            // New notes only where they would show up, as on the web; reminders from there and from Today.
             val notesHere = view == "all" || current != null || tag != null
-            if (!searching && !selecting && !remindersSelecting && (notesHere || view == "reminders")) {
+            if (!searching && !selecting && !remindersSelecting && (notesHere || view == "daily")) {
                 Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) {
                     MorphFab(fabOpen, { fabOpen = it }, Modifier.noteBounds(from.value.takeIf { it.endsWith("|fab") }, 16.dp)) {
                         if (notesHere) FabAction("New note", R.drawable.ic_square_pen) { fabOpen = false; onNew(current?.id, tag) }
                         FabAction("Add reminder", R.drawable.ic_bell) { fabOpen = false; from.value = "rem:new|fab"; onNewReminder() }
+                        if (view == "daily") FabAction("Daily note", R.drawable.ic_file_text) { fabOpen = false; scope.launch { onOpen(app.dailyNote(dailyDay.value)) } }
                     }
                 }
             }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.clip
@@ -43,6 +44,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,7 +59,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import android.content.Context
 import androidx.core.content.edit
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -75,16 +76,40 @@ import java.util.Locale
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** Today, Scheduled and Completed as three cards in one row, and the picked group's reminders as cards below. */
+/** Today, Scheduled and Completed as three cards in one row; picking the shown one again hides its list. */
+@Composable
+fun ReminderTiles(groups: ReminderGroups, tab: String?, onTab: (String?) -> Unit) {
+    Row(Modifier.padding(12.dp, 4.dp, 12.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            Triple("today", "Today", R.drawable.ic_calendar_days) to groups.today.size,
+            Triple("scheduled", "Scheduled", R.drawable.ic_clock) to groups.scheduled.size,
+            Triple("completed", "Completed", R.drawable.ic_circle_check) to groups.completed.size,
+        ).forEach { (t, count) ->
+            val (key, label, icon) = t
+            val on = tab == key
+            Surface(
+                onClick = { onTab(if (on) null else key) },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(20.dp),
+                color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Icon(painterResource(icon), null, Modifier.size(20.dp))
+                    Text("$count", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.headlineSmall)
+                    Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+/** The picked group's reminders as cards, below [top] (Today's calendar and tiles). */
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 fun RemindersBody(
-    app: App, groups: ReminderGroups, colors: Map<String, String>, onOpen: (String) -> Unit, onEdit: (String) -> Unit, onEditTask: (noteId: String, taskId: String) -> Unit,
-    onSelecting: (Boolean) -> Unit,
+    app: App, groups: ReminderGroups, colors: Map<String, String>, tab: String, top: LazyListScope.() -> Unit,
+    onOpen: (String) -> Unit, onEdit: (String) -> Unit, onEditTask: (noteId: String, taskId: String) -> Unit, onSelecting: (Boolean) -> Unit,
 ) {
-    // Kept like the list's sort, so it survives the reminder editor replacing this screen.
-    val ui = remember { app.getSharedPreferences("ui", Context.MODE_PRIVATE) }
-    var tab by remember { mutableStateOf(ui.getString("reminderTab", "today")!!) }
     val list = when (tab) {
         "scheduled" -> groups.scheduled
         "completed" -> groups.completed
@@ -97,37 +122,15 @@ fun RemindersBody(
     val toggle = { key: String -> selected = selected.orEmpty().let { if (key in it) it - key else it + key } }
     LaunchedEffect(tab) { selected = null }
     LaunchedEffect(selected != null) { onSelecting(selected != null) }
+    // Picking another day or tile drops this list, so select mode must not outlive it.
+    DisposableEffect(Unit) { onDispose { onSelecting(false) } }
     BackHandler(selected != null) { selected = null }
     Box(Modifier.fillMaxSize()) {
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 96.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(bottom = 96.dp),
     ) {
-        item {
-            Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    Triple("today", "Today", R.drawable.ic_calendar_days) to groups.today.size,
-                    Triple("scheduled", "Scheduled", R.drawable.ic_clock) to groups.scheduled.size,
-                    Triple("completed", "Completed", R.drawable.ic_circle_check) to groups.completed.size,
-                ).forEach { (t, count) ->
-                    val (key, label, icon) = t
-                    val on = tab == key
-                    Surface(
-                        onClick = { tab = key; ui.edit { putString("reminderTab", key) } },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                    ) {
-                        Column(Modifier.padding(14.dp)) {
-                            Icon(painterResource(icon), null, Modifier.size(20.dp))
-                            Text("$count", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.headlineSmall)
-                            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
-        }
+        top()
         if (list.isEmpty()) item {
             Text(
                 when (tab) {
@@ -142,12 +145,12 @@ fun RemindersBody(
         val sections = if (tab == "scheduled") scheduledSections(list, LocalDate.now(), WeekFields.of(Locale.getDefault()).firstDayOfWeek) else listOf("" to list)
         sections.forEach { (label, rows) ->
         if (label.isNotEmpty()) item(key = "h:$label") {
-            Text(label, Modifier.itemMotion(this).padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, Modifier.itemMotion(this).padding(start = 16.dp, top = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(rows, key = { it.key }) { r ->
             ReminderCard(
                 app, r, colors[r.noteId], selected != null, r.key in selected.orEmpty(),
-                Modifier.fillMaxWidth().itemMotion(this).noteBounds("rem:${r.key}|reminders", 16.dp),
+                Modifier.padding(12.dp, 4.dp).fillMaxWidth().itemMotion(this).noteBounds("rem:${r.key}|reminders", 16.dp),
                 onClick = {
                     if (selected != null) toggle(r.key)
                     else if (r.kind != "reminder" && r.taskId == null) onOpen(r.noteId)
