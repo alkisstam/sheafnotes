@@ -166,7 +166,7 @@ export const useStore = create<State>((set, get) => ({
     write('cn.view', view);
     set({ view, query: '', pane: 'list', selected: null });
   },
-  editReminder: (reminder) => set({ reminder, pane: reminder ? 'editor' : get().pane }),
+  editReminder: (reminder) => set({ reminder }),
   openNote: (noteId, opts) => {
     write('cn.note', noteId);
     const prev = get().noteId;

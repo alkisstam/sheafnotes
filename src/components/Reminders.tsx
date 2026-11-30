@@ -1,4 +1,4 @@
-import { ArrowLeft, Bell, CalendarDays, CircleCheck, Clock, FileText, ImagePlus, ListPlus, Pencil, Plus, Repeat, SquareCheck, Star, Trash2, X } from 'lucide-react';
+import { Bell, CalendarDays, CircleCheck, Clock, FileText, ImagePlus, ListPlus, Pencil, Plus, Repeat, SquareCheck, Star, Trash2, X } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { Lightbox, useObjectUrl } from '../editor/ImageBlock';
@@ -296,7 +296,32 @@ export function ReminderEditor({ edit, notes }: { edit: ReminderEdit; notes: Not
   );
 }
 
-/** Adds or edits a reminder in the editor pane: title, attached note, to-dos, date, time and repeat; or a to-do's own date and time. */
+/** The reminder editor as a pop-up over whatever is open. */
+export function ReminderDialog({ edit, notes }: { edit: ReminderEdit; notes: Note[] }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current!;
+    if (!d.open) d.showModal();
+    return () => d.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="dialog reminder-dialog"
+      onCancel={(e) => {
+        // An image opened inside is a dialog of its own; its Escape closes only it.
+        if (e.target !== e.currentTarget) return;
+        e.preventDefault();
+        store.getState().editReminder(null);
+      }}
+      onClick={(e) => e.target === ref.current && store.getState().editReminder(null)}
+    >
+      <ReminderEditor edit={edit} notes={notes} />
+    </dialog>
+  );
+}
+
+/** Adds or edits a reminder: title, attached note, to-dos, date, time and repeat; or a to-do's own date and time. */
 function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; notes: Note[]; editing: boolean; onEdit: ((on: boolean, drop?: boolean) => void) | null }) {
   // Read once, so a sync landing mid-edit doesn't replace what is being typed.
   const [init] = useState(() => {
@@ -365,9 +390,6 @@ function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; no
   return (
     <>
       <header className="doc-bar">
-        <button type="button" className="icon-btn phone-only" aria-label="Back to list" onClick={close}>
-          <ArrowLeft size={18} />
-        </button>
         <span className="reminder-head"><Bell size={14} /> {isTask ? 'To-do reminder' : edit.id ? 'Reminder' : 'New reminder'}</span>
         <span className="doc-spacer" />
         {ro && (
@@ -393,6 +415,9 @@ function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; no
             <Star size={15} fill={favorite ? 'currentColor' : 'none'} />
           </button>
         )}
+        <button type="button" className="icon-btn" aria-label="Close" title="Close" onClick={close}>
+          <X size={16} />
+        </button>
       </header>
       <div className="doc-scroll">
         <form
@@ -401,7 +426,6 @@ function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; no
             e.preventDefault();
             save();
           }}
-          onKeyDown={(e) => e.key === 'Escape' && cancel()}
         >
           <div className="reminder-card">
             <input ref={titleRef} className="reminder-title" readOnly={ro} value={title} placeholder="Title" aria-label="Title" onChange={(e) => setTitle(e.target.value)} />

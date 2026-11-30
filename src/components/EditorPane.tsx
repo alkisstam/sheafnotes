@@ -12,7 +12,7 @@ import { shareFormats } from '../lib/export';
 import type { Editor } from '@tiptap/core';
 import type { Note, Notebook } from '../lib/types';
 import { Menu, type MenuItem } from './Overlay';
-import { ReminderEditor } from './Reminders';
+import { ReminderDialog, ReminderEditor } from './Reminders';
 import { Agenda } from './Agenda';
 import { linkedReminder, parseAt } from '../lib/reminders';
 import { canLock, decryptNote, isOpenable, lockNoteFlow, lockNow, removeLockFlow, unlock } from '../lib/lock';
@@ -511,11 +511,12 @@ export function EditorPane({ notes, notebooks, allTags }: { notes: Note[]; noteb
   const bg = noteBg(note?.color);
   const reminder = useStore((s) => s.reminder);
   // A reminder note opened from search or a link shows as its reminder, not as a document.
-  const edit = reminder ?? (note?.kind === 'reminder' && !note.trashedAt ? { id: note.id } : null);
+  const edit = note?.kind === 'reminder' && !note.trashedAt ? { id: note.id } : null;
   const agenda = useStore((s) => s.view.type === 'daily' && !s.query.trim() && (!s.dayNote || !note));
 
   return (
     <main className="editor-col" data-pdf={Boolean(pdf)} data-pdf-focus={Boolean(pdf?.focus)}>
+      {reminder && <ReminderDialog key={JSON.stringify(reminder)} edit={reminder} notes={notes} />}
       <div className="editor-split">
         <div className="doc-pane" data-color={bg ? '' : undefined} data-tone={noteTone(note?.color)} style={bg ? ({ '--note-bg': bg } as React.CSSProperties) : undefined}>
           {edit ? (
