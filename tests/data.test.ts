@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { baseNote, changeTags, patchNotes, trashNotes, deleteForever, deleteNotebook, getOrCreateDaily, journalEdit, nestNote, recoverJournal, renameNotebook, restoreNote, trashNote } from '../src/lib/actions';
+import { baseNote, changeTags, patchNotes, trashNotes, deleteForever, deleteNotebook, getOrCreateDaily, journalEdit, nestNote, quickAddTask, recoverJournal, renameNotebook, restoreNote, trashNote } from '../src/lib/actions';
 import { importBackup, mergeSnapshot } from '../src/lib/backup';
 import { db } from '../src/lib/db';
+import { extractTasks } from '../src/lib/tasks';
 import { store } from '../src/lib/store';
 import type { Note } from '../src/lib/types';
 
@@ -187,5 +188,14 @@ describe('nestNote', () => {
     await nestNote(a.id, c.id);
     await nestNote(a.id, a.id);
     expect((await db.notes.get(a.id))!.parentId).toBeUndefined();
+  });
+});
+
+describe('quickAddTask', () => {
+  it('adds a to-do with a reminder time to the given day', async () => {
+    await quickAddTask('Call bank', '2026-12-03', '2026-12-03', '10:30');
+    const note = await getOrCreateDaily('2026-12-03');
+    const t = extractTasks(note).find((x) => x.text === 'Call bank');
+    expect(t).toMatchObject({ due: '2026-12-03', remind: '10:30', done: false });
   });
 });

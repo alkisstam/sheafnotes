@@ -324,13 +324,13 @@ function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; no
     const next = new Date();
     next.setHours(next.getHours() + 1, 0, 0, 0);
     const dueDay = todo?.due ? parseAt(`${todo.due}T${formatAt(next).slice(11)}`) : null;
-    const at = parseAt(note?.remindAt) ?? (todo && taskAt(todo)) ?? dueDay ?? next;
+    const at = parseAt(note?.remindAt) ?? (todo && taskAt(todo)) ?? dueDay ?? parseAt(edit.at) ?? next;
     const todos: Todo[] = note
       ? extractTasks({ ...note, content: { type: 'doc', content: (note.content.content ?? []).filter((b) => b.type === 'taskList') } }).map((t) => ({ id: t.id, text: t.text, done: t.done }))
       : [];
     const ref = edit.task?.noteId ?? note?.noteRef ?? edit.attach ?? null;
     const refNote = notes.find((n) => n.id === ref);
-    return { note, todo, at, todos, ref, title: note?.title ?? todo?.text ?? refNote?.title ?? '' };
+    return { note, todo, at, todos, ref, title: note?.title ?? todo?.text ?? refNote?.title ?? edit.title ?? '' };
   });
   const [title, setTitle] = useState(init.title);
   const [ref, setRef] = useState(init.ref);

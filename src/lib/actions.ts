@@ -282,7 +282,8 @@ export async function getOrCreateDaily(date: string): Promise<Note> {
   });
 }
 
-export async function openDaily(date: string = dateKey()) {
+/** Opens Today on [date]: its calendar, or its daily note when [asNote]. */
+export async function openDaily(date: string = dateKey(), asNote = false) {
   flushEditor();
   const note = await getOrCreateDaily(date);
   const s = store.getState();
@@ -290,6 +291,7 @@ export async function openDaily(date: string = dateKey()) {
   else s.setQuery('');
   s.setDailyDate(date);
   s.openNote(note.id);
+  if (!asNote) s.showDayCalendar();
 }
 
 export async function setTaskAttrs(noteId: string, taskId: string, attrs: { checked?: boolean; due?: string | null; remind?: string | null }) {
@@ -300,10 +302,13 @@ export async function setTaskAttrs(noteId: string, taskId: string, attrs: { chec
   await db.notes.update(noteId, { content, writer: `tasks:${uid()}`, updatedAt: Date.now() });
 }
 
-export async function quickAddTask(text: string, due: string | null) {
+/** Adds a to-do to [day]'s daily note, with an optional reminder time "HH:MM". */
+export async function quickAddTask(text: string, due: string | null, day = dateKey(), remind: string | null = null) {
   flushEditor();
-  const note = await getOrCreateDaily(dateKey());
-  const content = appendTask(note.content, uid(), text, due);
+  const note = await getOrCreateDaily(day);
+  const id = uid();
+  let content = appendTask(note.content, id, text, due);
+  if (remind) content = patchTask(content, id, { remind });
   await db.notes.update(note.id, { content, text: docText(content), writer: `tasks:${uid()}`, updatedAt: Date.now() });
 }
 

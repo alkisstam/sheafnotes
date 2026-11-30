@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dateKey, monthGrid } from '../src/lib/dates';
+import { addDays, dateKey, monthGrid, weekDays } from '../src/lib/dates';
 import { HUES, noteBg, noteShades, noteTone, PALETTES } from '../src/lib/colors';
 import { docText } from '../src/lib/doc';
 import { exportJson, exportName, exportPage, exportPages, exportText } from '../src/lib/export';
@@ -7,7 +7,7 @@ import type { Note } from '../src/lib/types';
 import { findRanges, includesFolded, snippet } from '../src/lib/search';
 import { buildTagTree, nestNotes, normalizeTag, noteHasTag, renameTagIn } from '../src/lib/tags';
 import { appendTask, extractTasks, groupTasks, patchTask, renameTask } from '../src/lib/tasks';
-import { advancedRemindAt, dueReminders, formatAt, groupReminders, linkedReminder, scheduledSections, nextRepeat, parseAt, reminderItems } from '../src/lib/reminders';
+import { advancedRemindAt, dueReminders, laneItems, formatAt, groupReminders, linkedReminder, scheduledSections, nextRepeat, parseAt, reminderItems } from '../src/lib/reminders';
 import { cellOverrides, clearKeys, sanitizeStyle, styleAttrs } from '../src/editor/TableStyle';
 
 describe('table style', () => {
@@ -315,5 +315,23 @@ describe('reminders', () => {
   it('renames a to-do keeping the others', () => {
     const doc = { type: 'doc', content: [{ type: 'taskList', content: [todo('a', 'One'), todo('b', 'Two')] }] };
     expect(extractTasks({ id: 'n', title: '', content: renameTask(doc, 'a', 'Uno') }).map((t) => t.text)).toEqual(['Uno', 'Two']);
+  });
+});
+
+describe('agenda helpers', () => {
+  it('weekDays starts the week on the given day, across months', () => {
+    expect(weekDays('2026-12-02', 1)).toEqual(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+    expect(weekDays('2026-11-30', 0)[0]).toBe('2026-11-29');
+    expect(weekDays('2026-11-29', 1)[6]).toBe('2026-11-29');
+  });
+
+  it('laneItems puts overlapping half-hours side by side', () => {
+    const at = (t: string) => ({ at: parseAt(`2026-11-30T${t}`)! });
+    const a = at('10:00'), b = at('10:15'), c = at('10:30'), d = at('12:00');
+    const out = new Map(laneItems([d, c, b, a]).map((x) => [x.item, [x.lane, x.lanes]]));
+    expect(out.get(a)).toEqual([0, 2]);
+    expect(out.get(b)).toEqual([1, 2]);
+    expect(out.get(c)).toEqual([0, 2]);
+    expect(out.get(d)).toEqual([0, 1]);
   });
 });

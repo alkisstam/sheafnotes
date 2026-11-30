@@ -136,3 +136,30 @@ export function dueReminders(notes: Note[]): Due[] {
     return at && !n.doneAt ? [...tasks, { key: n.id, noteId: n.id, taskId: null, title: n.title.trim() || 'Untitled', at: +at }] : tasks;
   });
 }
+
+/** Places items side by side where their half-hour blocks overlap: [lane] of [lanes] in their cluster. */
+export function laneItems<T extends { at: Date }>(items: T[]): { item: T; lane: number; lanes: number }[] {
+  const BLOCK = 30 * 60_000;
+  const sorted = [...items].sort((a, b) => +a.at - +b.at);
+  const out: { item: T; lane: number; lanes: number }[] = [];
+  let cluster: { item: T; lane: number; lanes: number }[] = [];
+  let ends: number[] = [];
+  let clusterEnd = -Infinity;
+  const flush = () => {
+    for (const c of cluster) c.lanes = ends.length;
+    out.push(...cluster);
+    cluster = [];
+    ends = [];
+  };
+  for (const item of sorted) {
+    const start = +item.at;
+    if (start >= clusterEnd) flush();
+    let lane = ends.findIndex((e) => e <= start);
+    if (lane < 0) lane = ends.push(0) - 1;
+    ends[lane] = start + BLOCK;
+    clusterEnd = Math.max(clusterEnd, start + BLOCK);
+    cluster.push({ item, lane, lanes: 0 });
+  }
+  flush();
+  return out;
+}

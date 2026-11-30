@@ -497,7 +497,7 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
   } else {
     body = (
       <>
-        {view.type === 'daily' && <Calendar selected={dailyDate} marked={dates} onPick={(key) => void openDaily(key)} />}
+        {view.type === 'daily' && <Calendar selected={dailyDate} marked={dates} onPick={(key) => void openDaily(key, store.getState().dayNote)} />}
         {view.type === 'trash' && listed.length > 0 && (
           <div className="trash-bar">
             <span>Notes stay here until you delete them.</span>

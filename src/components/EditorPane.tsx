@@ -1,5 +1,5 @@
 import {
-  Archive, ArchiveRestore, ArrowLeft, Bell, ArrowRight, BookOpen, ChevronLeft, ChevronRight, Copy, CornerLeftUp, Download, Lock, LockOpen, PanelTop, Palette, Feather, FilePlus, FileSymlink, Redo2, Undo2, Maximize2, Minimize2, Pin, PinOff, Plus, RotateCcw, Share2, Trash2, X,
+  Archive, ArchiveRestore, ArrowLeft, Bell, ArrowRight, BookOpen, CalendarDays, ChevronLeft, ChevronRight, Copy, CornerLeftUp, Download, Lock, LockOpen, PanelTop, Palette, Feather, FilePlus, FileSymlink, Redo2, Undo2, Maximize2, Minimize2, Pin, PinOff, Plus, RotateCcw, Share2, Trash2, X,
 } from 'lucide-react';
 import { lazy, Component, Fragment, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createNote, createSubNote, deleteForever, duplicateNote, editTags, journalEdit, openDaily, patchNote, remindNote, restoreNote, trashNote } from '../lib/actions';
@@ -13,6 +13,7 @@ import type { Editor } from '@tiptap/core';
 import type { Note, Notebook } from '../lib/types';
 import { Menu, type MenuItem } from './Overlay';
 import { ReminderEditor } from './Reminders';
+import { Agenda } from './Agenda';
 import { linkedReminder, parseAt } from '../lib/reminders';
 import { canLock, decryptNote, isOpenable, lockNoteFlow, lockNow, removeLockFlow, unlock } from '../lib/lock';
 import { WrongPassword } from '../lib/crypto';
@@ -258,6 +259,7 @@ function Document({ note, notes, notebooks, allTags }: { note: Note; notes: Note
   const travel = useStore((s) => s.travel);
   const [title, setTitle] = useState(note.title);
   const editingTitle = useRef(false);
+  const inToday = useStore((s) => s.view.type === 'daily');
   const isDaily = note.kind === 'daily';
   const reminder = useMemo(() => linkedReminder(notes, note.id), [notes, note.id]);
   const inTrash = Boolean(note.trashedAt);
@@ -352,9 +354,9 @@ function Document({ note, notes, notebooks, allTags }: { note: Note; notes: Note
         )}
         {isDaily ? (
           <div className="doc-daily-nav">
-            <button type="button" className="icon-btn" aria-label="Previous day" title="Previous day" onClick={() => void openDaily(addDays(note.date!, -1))}><ChevronLeft size={16} /></button>
-            <button type="button" className="icon-btn" aria-label="Next day" title="Next day" onClick={() => void openDaily(addDays(note.date!, 1))}><ChevronRight size={16} /></button>
-            {note.date !== dateKey() && <button type="button" className="link-btn" onClick={() => void openDaily()}>Go to today</button>}
+            <button type="button" className="icon-btn" aria-label="Previous day" title="Previous day" onClick={() => void openDaily(addDays(note.date!, -1), true)}><ChevronLeft size={16} /></button>
+            <button type="button" className="icon-btn" aria-label="Next day" title="Next day" onClick={() => void openDaily(addDays(note.date!, 1), true)}><ChevronRight size={16} /></button>
+            {note.date !== dateKey() && <button type="button" className="link-btn" onClick={() => void openDaily(dateKey(), true)}>Go to today</button>}
           </div>
         ) : inTrash ? null : (
           <label className="notebook-select">
@@ -370,6 +372,11 @@ function Document({ note, notes, notebooks, allTags }: { note: Note; notes: Note
           </label>
         )}
         <span className="doc-spacer" />
+        {inToday && (
+          <button type="button" className="icon-btn" aria-label="Show calendar" title="Calendar" onClick={() => store.getState().showDayCalendar()}>
+            <CalendarDays size={15} />
+          </button>
+        )}
         {inTrash ? (
           <>
             <button type="button" className="btn" onClick={() => void restoreNote(note.id)}><RotateCcw size={14} /> Restore</button>
@@ -505,6 +512,7 @@ export function EditorPane({ notes, notebooks, allTags }: { notes: Note[]; noteb
   const reminder = useStore((s) => s.reminder);
   // A reminder note opened from search or a link shows as its reminder, not as a document.
   const edit = reminder ?? (note?.kind === 'reminder' && !note.trashedAt ? { id: note.id } : null);
+  const agenda = useStore((s) => s.view.type === 'daily' && !s.query.trim() && (!s.dayNote || !note));
 
   return (
     <main className="editor-col" data-pdf={Boolean(pdf)} data-pdf-focus={Boolean(pdf?.focus)}>
@@ -512,6 +520,8 @@ export function EditorPane({ notes, notebooks, allTags }: { notes: Note[]; noteb
         <div className="doc-pane" data-color={bg ? '' : undefined} data-tone={noteTone(note?.color)} style={bg ? ({ '--note-bg': bg } as React.CSSProperties) : undefined}>
           {edit ? (
             <ReminderEditor key={JSON.stringify(edit)} edit={edit} notes={notes} />
+          ) : agenda ? (
+            <Agenda notes={notes} />
           ) : note ? (
             <Document key={note.id} note={note} notes={notes} notebooks={notebooks} allTags={allTags} />
           ) : (

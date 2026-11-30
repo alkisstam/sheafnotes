@@ -69,3 +69,10 @@ export function monthGrid(year: number, month: number, weekStart: number): strin
   const cells = Math.ceil((offset + days) / 7) * 7;
   return Array.from({ length: cells }, (_, i) => dateKey(new Date(year, month, 1 - offset + i)));
 }
+
+/** The seven date keys of the week holding [key]. [weekStart] 0 is Sunday. */
+export function weekDays(key: string, weekStart: number): string[] {
+  const d = parseKey(key);
+  const back = (d.getDay() - weekStart + 7) % 7;
+  return Array.from({ length: 7 }, (_, i) => addDays(key, i - back));
+}

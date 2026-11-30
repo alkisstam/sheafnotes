@@ -63,6 +63,9 @@ export type DialogState =
 export interface ReminderEdit {
   id?: string;
   attach?: string;
+  /** Prefilled "YYYY-MM-DDTHH:MM" for a new reminder. */
+  at?: string;
+  title?: string;
   task?: { noteId: string; taskId: string };
 }
 
@@ -72,6 +75,8 @@ interface State {
   noteId: string | null;
   query: string;
   dailyDate: string;
+  /** In Today, whether the third column shows a note instead of the calendar. */
+  dayNote: boolean;
   pdf: PdfTarget | null;
   pane: Pane;
   focusMode: boolean;
@@ -101,6 +106,7 @@ interface State {
   travel: (dir: 'back' | 'fwd') => Promise<void>;
   setQuery: (q: string) => void;
   setDailyDate: (d: string) => void;
+  showDayCalendar: () => void;
   setPdf: (p: PdfTarget | null) => void;
   setPane: (p: Pane) => void;
   toggleFocus: () => void;
@@ -128,6 +134,7 @@ export const useStore = create<State>((set, get) => ({
   noteId: read<string | null>('cn.note', null),
   query: '',
   dailyDate: dateKey(),
+  dayNote: false,
   pdf: null,
   pane: 'list',
   focusMode: false,
@@ -165,6 +172,7 @@ export const useStore = create<State>((set, get) => ({
     set({
       noteId,
       reminder: null,
+      dayNote: true,
       pane: noteId ? 'editor' : get().pane,
       focusTaskId: opts?.taskId ?? null,
       focusTitle: opts?.focusTitle ?? false,
@@ -181,13 +189,14 @@ export const useStore = create<State>((set, get) => ({
       const cur = get().noteId;
       if (!note || note.trashedAt || id === cur) continue;
       write('cn.note', id);
-      set({ [dir]: stack, [other]: cur ? [...get()[other], cur] : get()[other], noteId: id, pane: 'editor', focusTaskId: null, focusTitle: false, pdf: null } as Partial<State>);
+      set({ [dir]: stack, [other]: cur ? [...get()[other], cur] : get()[other], noteId: id, dayNote: true, pane: 'editor', focusTaskId: null, focusTitle: false, pdf: null } as Partial<State>);
       return;
     }
     set({ [dir]: [] } as Partial<State>);
   },
   setQuery: (query) => set({ query, pane: 'list', selected: null }),
   setDailyDate: (dailyDate) => set({ dailyDate }),
+  showDayCalendar: () => set({ dayNote: false, reminder: null, pane: 'editor' }),
   setPdf: (pdf) => set({ pdf }),
   setPane: (pane) => set({ pane }),
   toggleFocus: () => set((s) => ({ focusMode: !s.focusMode })),
