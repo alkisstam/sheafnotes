@@ -129,7 +129,8 @@ interface State {
 let toastId = 0;
 
 export const useStore = create<State>((set, get) => ({
-  view: read<View>('cn.view', { type: 'all' }),
+  // Reminders became part of Today.
+  view: ((v: View | { type: 'reminders' }) => (v.type === 'reminders' ? { type: 'daily' } : v) as View)(read('cn.view', { type: 'all' })),
   reminder: null,
   noteId: read<string | null>('cn.note', null),
   query: '',

@@ -1,13 +1,13 @@
 import { ArrowLeft, Bell, CalendarDays, CircleCheck, Clock, FileText, ImagePlus, ListPlus, Pencil, Plus, Repeat, SquareCheck, Star, Trash2, X } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Lightbox, useObjectUrl } from '../editor/ImageBlock';
 import { db } from '../lib/db';
 import { deleteReminder, saveReminder, setReminderDone, patchNote, tickReminder, setTaskAttrs, trashNotes } from '../lib/actions';
 import { dueLabel, firstDayOfWeek } from '../lib/dates';
 import { importImage, looksLikeImage } from '../lib/images';
 import { askToNotify } from '../lib/notify';
-import { formatAt, groupReminders, parseAt, reminderItems, scheduledSections, taskAt, topImages, type ReminderItem } from '../lib/reminders';
+import { formatAt, parseAt, scheduledSections, taskAt, topImages, type ReminderGroups, type ReminderItem } from '../lib/reminders';
 import { store, useStore, type ReminderEdit } from '../lib/store';
 import { extractTasks } from '../lib/tasks';
 import type { Note } from '../lib/types';
@@ -19,14 +19,7 @@ export const REPEATS: [string | null, string][] = [[null, "Don't repeat"], ['dai
 const timeLabel = (d: Date) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 export const atLabel = (d: Date) => `${dueLabel(formatAt(d).slice(0, 10))} ${timeLabel(d)}`;
 
-type Tab = 'today' | 'scheduled' | 'completed';
-const readTab = (): Tab => {
-  try {
-    return (localStorage.getItem('cn.reminderTab') as Tab) || 'today';
-  } catch {
-    return 'today';
-  }
-};
+export type ReminderTab = 'today' | 'scheduled' | 'completed';
 
 /** A note attached to a reminder. [compact] in the list, with a preview in the editor; [onRemove] detaches it. */
 function NoteCard({ note, compact, onRemove }: { note: Note; compact?: boolean; onRemove?: () => void }) {
@@ -193,62 +186,52 @@ function ReminderSelectBar({ picked, all, set }: { picked: ReminderItem[]; all: 
   );
 }
 
-/** Today, Scheduled and Completed as three tiles, and the picked group's reminders below. */
-export function RemindersBody({ notes }: { notes: Note[] }) {
-  const [tab, setTab] = useState<Tab>(readTab);
+const TILES: [ReminderTab, string, React.ReactNode][] = [
+  ['today', 'Today', <CalendarDays size={15} />],
+  ['scheduled', 'Scheduled', <Clock size={15} />],
+  ['completed', 'Completed', <CircleCheck size={15} />],
+];
+
+/** Today, Scheduled and Completed as three tiles; picking the shown one again hides its list. */
+export function ReminderTiles({ groups, tab, onTab }: { groups: ReminderGroups; tab: ReminderTab | null; onTab: (tab: ReminderTab | null) => void }) {
+  return (
+    <div className="reminder-tiles" role="tablist">
+      {TILES.map(([key, label, icon]) => (
+        <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => onTab(tab === key ? null : key)}>
+          {icon}
+          <strong>{groups[key].length}</strong>
+          <span>{label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The picked group's reminders, with their own select mode. */
+export function ReminderGroupList({ list, tab }: { list: ReminderItem[]; tab: ReminderTab }) {
   const [selected, setSelected] = useState<string[] | null>(null);
   const editing = useStore((s) => s.reminder);
-  const groups = useMemo(() => groupReminders(reminderItems(notes), new Date()), [notes]);
-  const list = groups[tab];
   const activeKey = editing?.task ? editing.task.noteId + editing.task.taskId : editing?.id;
-  const tiles: [Tab, string, React.ReactNode][] = [
-    ['today', 'Today', <CalendarDays size={15} />],
-    ['scheduled', 'Scheduled', <Clock size={15} />],
-    ['completed', 'Completed', <CircleCheck size={15} />],
-  ];
+  useEffect(() => setSelected(null), [tab]);
   return (
     <>
-    {selected && <ReminderSelectBar picked={list.filter((r) => selected.includes(r.key))} all={list} set={setSelected} />}
-    <div className="list-scroll">
-      <div className="reminder-tiles" role="tablist">
-        {tiles.map(([key, label, icon]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => {
-              setTab(key);
-              setSelected(null);
-              try {
-                localStorage.setItem('cn.reminderTab', key);
-              } catch {
-                /* Remembered for this session only. */
-              }
-            }}
-          >
-            {icon}
-            <strong>{groups[key].length}</strong>
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>
+      {selected && <ReminderSelectBar picked={list.filter((r) => selected.includes(r.key))} all={list} set={setSelected} />}
       {list.length ? (
         (tab === 'scheduled' ? scheduledSections(list, new Date(), firstDayOfWeek()) : [['', list] as const]).map(([name, rows]) => (
           <section key={name} className="task-group">
             {name && <h3>{name}<span>{rows.length}</span></h3>}
             {rows.map((r) => (
-          <ReminderRow
-            key={r.key}
-            r={r}
-            active={r.key === activeKey}
-            sel={{
-              selecting: selected !== null,
-              ticked: Boolean(selected?.includes(r.key)),
-              onSelect: () => setSelected([r.key]),
-              onToggle: () => setSelected((s) => (s?.includes(r.key) ? s.filter((k) => k !== r.key) : [...(s ?? []), r.key])),
-            }}
-          />
+              <ReminderRow
+                key={r.key}
+                r={r}
+                active={r.key === activeKey}
+                sel={{
+                  selecting: selected !== null,
+                  ticked: Boolean(selected?.includes(r.key)),
+                  onSelect: () => setSelected([r.key]),
+                  onToggle: () => setSelected((s) => (s?.includes(r.key) ? s.filter((k) => k !== r.key) : [...(s ?? []), r.key])),
+                }}
+              />
             ))}
           </section>
         ))
@@ -260,7 +243,6 @@ export function RemindersBody({ notes }: { notes: Note[] }) {
           )}
         </div>
       )}
-    </div>
     </>
   );
 }

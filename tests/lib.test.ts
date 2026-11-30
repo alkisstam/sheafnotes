@@ -7,7 +7,7 @@ import type { Note } from '../src/lib/types';
 import { findRanges, includesFolded, snippet } from '../src/lib/search';
 import { buildTagTree, nestNotes, normalizeTag, noteHasTag, renameTagIn } from '../src/lib/tags';
 import { appendTask, extractTasks, groupTasks, patchTask, renameTask } from '../src/lib/tasks';
-import { advancedRemindAt, dueReminders, laneItems, formatAt, groupReminders, linkedReminder, scheduledSections, nextRepeat, parseAt, reminderItems } from '../src/lib/reminders';
+import { advancedRemindAt, dueReminders, laneItems, formatAt, groupReminders, linkedReminder, scheduledSections, nextRepeat, parseAt, reminderItems, staleDone } from '../src/lib/reminders';
 import { cellOverrides, clearKeys, sanitizeStyle, styleAttrs } from '../src/editor/TableStyle';
 
 describe('table style', () => {
@@ -276,6 +276,20 @@ describe('reminders', () => {
     expect(g.today.map((r) => r.noteId)).toEqual(['fav', 'late']);
     expect(g.scheduled.map((r) => r.noteId)).toEqual(['later']);
     expect(g.completed.map((r) => r.noteId)).toEqual(['done']);
+  });
+
+  it('finds standalone reminders completed before the cutoff', () => {
+    const day = 86_400_000;
+    const now = 100 * day;
+    const notes = [
+      note('old', { kind: 'reminder', doneAt: now - 8 * day }),
+      note('fresh', { kind: 'reminder', doneAt: now - 6 * day }),
+      note('open', { kind: 'reminder' }),
+      note('trashed', { kind: 'reminder', doneAt: 1, trashedAt: 2 }),
+      note('plain', { kind: 'note', doneAt: 1 }),
+    ];
+    expect(staleDone(notes, 7, now)).toEqual(['old']);
+    expect(staleDone(notes, 30, now)).toEqual([]);
   });
 
   it('splits scheduled reminders into Tomorrow, This week, Next week, This month and Later', () => {

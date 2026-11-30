@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  Archive, ArchiveRestore, ArrowDownAZ, CalendarPlus, Check, Clock, Copy, Download, FolderInput, Palette, PinOff, Share2, SquareCheck, Tag, X, FileText, Image as ImageIcon, Lock, Menu as MenuIcon, Pin, Plus, RotateCcw, Search, SearchX, Trash2, ChevronDown,
+  Archive, ArchiveRestore, Bell, ArrowDownAZ, CalendarPlus, Check, Clock, Copy, Download, FolderInput, Palette, PinOff, Share2, SquareCheck, Tag, X, FileText, Image as ImageIcon, Lock, Menu as MenuIcon, Pin, Plus, RotateCcw, Search, SearchX, Trash2, ChevronDown,
 } from 'lucide-react';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { createNote, deleteForever, duplicateNote, nestNote, patchNotes, trashNotes, flushEditor, openDaily, quickAddTask, restoreNote, setTaskAttrs } from '../lib/actions';
@@ -21,8 +21,8 @@ import { Menu, MenuPopup, type MenuItem } from './Overlay';
 import { dropProps, NOTE_DRAG } from './Sidebar';
 import { noteMenuItems } from './EditorPane';
 import { currentEditor } from '../editor/NoteEditor';
-import { ReminderRow, RemindersBody } from './Reminders';
-import { linkedReminder, reminderItems } from '../lib/reminders';
+import { ReminderGroupList, ReminderRow, ReminderTiles, type ReminderTab } from './Reminders';
+import { groupReminders, linkedReminder, reminderItems } from '../lib/reminders';
 
 const Hit = ({ s }: { s: Snippet }) => (
   <>
@@ -275,7 +275,6 @@ function viewTitle(view: View, notebooks: Notebook[], selectedDate: string) {
     case 'all': return 'All notes';
     case 'daily': return selectedDate === dateKey() ? 'Today' : shortDate(selectedDate);
     case 'tasks': return 'Tasks';
-    case 'reminders': return 'Reminders';
     case 'pdfs': return 'PDFs';
     case 'pinned': return 'Pinned';
     case 'archive': return 'Archive';
@@ -351,6 +350,7 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
   const setPane = useStore((s) => s.setPane);
   const selected = useStore((s) => s.selected);
   const files = useLiveQuery(() => db.files.toArray(), [], [] as PdfFile[]);
+  const [tab, setTab] = useState<ReminderTab | null>(null);
 
   const live = useMemo(() => notes.filter((n) => !n.trashedAt), [notes]);
   const nbName = useMemo(() => new Map(notebooks.map((b) => [b.id, b.name])), [notebooks]);
@@ -427,6 +427,7 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
     () => reminders.filter((r) => dateKey(r.at) === dailyDate).sort((a, b) => +a.at - +b.at),
     [reminders, dailyDate],
   );
+  const groups = useMemo(() => groupReminders(reminders, new Date()), [reminders]);
   const dates = useMemo(
     () => new Set([
       ...live.filter((n) => n.kind === 'daily' && n.text && n.date).map((n) => n.date!),
@@ -485,8 +486,6 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
     );
   } else if (view.type === 'tasks') {
     body = <TasksBody notes={notes} />;
-  } else if (view.type === 'reminders') {
-    body = <RemindersBody notes={notes} />;
   } else if (view.type === 'pdfs') {
     body = pdfFiles.length ? (
       <div className="list-scroll">
@@ -498,7 +497,12 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
   } else {
     body = (
       <>
-        {view.type === 'daily' && <Calendar selected={dailyDate} marked={dates} onPick={(key) => void openDaily(key)} />}
+        {view.type === 'daily' && (
+          <>
+            <Calendar selected={dailyDate} marked={dates} onPick={(key) => { setTab(null); void openDaily(key); }} />
+            <ReminderTiles groups={groups} tab={tab} onTab={setTab} />
+          </>
+        )}
         {view.type === 'trash' && listed.length > 0 && (
           <div className="trash-bar">
             <span>Notes stay here until you delete them.</span>
@@ -520,7 +524,11 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
             </button>
           </div>
         )}
-        {listed.length || dayReminders.length ? (
+        {view.type === 'daily' && tab ? (
+          <div className="list-scroll">
+            <ReminderGroupList list={groups[tab]} tab={tab} />
+          </div>
+        ) : listed.length || dayReminders.length ? (
           <div className="list-scroll">
             {rows.map(({ note: n, depth, hasKids, rails }, i) => (
               <NoteRow
@@ -607,10 +615,17 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
             <Plus size={17} />
           </button>
         )}
-        {view.type === 'reminders' && !searching && (
-          <button type="button" className="icon-btn accent" aria-label="New reminder" title="New reminder" onClick={() => store.getState().editReminder({})}>
-            <Plus size={17} />
-          </button>
+        {view.type === 'daily' && !searching && (
+          <Menu
+            label="New"
+            className="icon-btn accent"
+            trigger={<Plus size={17} />}
+            items={[
+              // A day other than today starts at 9:00; today at the next hour.
+              { label: 'New reminder', icon: <Bell size={14} />, run: () => store.getState().editReminder(dailyDate === dateKey() ? {} : { at: `${dailyDate}T09:00` }) },
+              { label: 'Daily note', icon: <FileText size={14} />, run: () => void openDaily(dailyDate, true) },
+            ]}
+          />
         )}
         {canSort && (
           <Menu

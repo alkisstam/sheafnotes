@@ -1,7 +1,7 @@
-import { ArrowLeft, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, FileText, Repeat } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Repeat } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { getOrCreateDaily, patchNote, quickAddTask, saveReminder, setTaskAttrs, tickReminder } from '../lib/actions';
+import { patchNote, quickAddTask, saveReminder, setTaskAttrs, tickReminder } from '../lib/actions';
 import { addDays, dateKey, firstDayOfWeek, longDate, parseKey, shortDate, weekDays } from '../lib/dates';
 import { askToNotify } from '../lib/notify';
 import { laneItems, parseAt, reminderItems, type ReminderItem } from '../lib/reminders';
@@ -175,7 +175,6 @@ export function Agenda({ notes }: { notes: Note[] }) {
   };
 
   const shift = (by: number) => store.getState().setDailyDate(addDays(day, by * (shown === 'week' ? 7 : 1)));
-  const openNote = async () => store.getState().openNote((await getOrCreateDaily(day)).id);
   const range = shown === 'week' ? `${shortDate(days[0])} – ${shortDate(days[6])}` : longDate(day);
 
   return (
@@ -200,9 +199,6 @@ export function Agenda({ notes }: { notes: Note[] }) {
             {shown === 'day' ? <CalendarRange size={16} /> : <CalendarDays size={16} />}
           </button>
         )}
-        <button type="button" className="icon-btn" aria-label="Open daily note" title="Daily note" onClick={() => void openNote()}>
-          <FileText size={16} />
-        </button>
       </header>
       <div className="agenda" data-mode={shown} style={{ '--days': days.length } as React.CSSProperties}>
         {shown === 'week' && (

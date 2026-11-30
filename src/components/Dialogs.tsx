@@ -7,6 +7,7 @@ import { askToUnlock, changePassword, LOCK_AFTER_DEFAULT, localVault, lockNow, s
 import { relativeTime } from '../lib/dates';
 import { db } from '../lib/db';
 import { formatBytes } from '../lib/pdf';
+import { purgeDays } from '../lib/notify';
 import { foldQuery } from '../lib/search';
 import { store, useStore, type DialogState, type ThemePref } from '../lib/store';
 import { disableServerSync, enableServerSync, syncNow } from '../lib/sync';
@@ -213,6 +214,7 @@ const SHORTCUTS: [string, string][] = [
 function RemindersSettings() {
   const [perm, setPerm] = useState(() => ('Notification' in window ? Notification.permission : 'denied'));
   const [prefs, setPrefs] = useState<{ background: boolean; autostart: boolean } | null>(null);
+  const [purge, setPurge] = useState(purgeDays);
   useEffect(() => {
     void window.desktop?.prefs().then(setPrefs);
   }, []);
@@ -244,6 +246,26 @@ function RemindersSettings() {
           {perm === 'denied' && <p className="settings-stat"><BellOff size={14} /><span>Notifications are blocked. Allow them in the browser's site settings.</span></p>}
         </>
       )}
+      <label className="settings-inline">
+        <span>Delete completed reminders</span>
+        <select
+          value={purge}
+          onChange={(e) => {
+            const days = Number(e.target.value);
+            setPurge(days);
+            try {
+              localStorage.setItem('cn.purgeDone', String(days));
+            } catch {
+              /* Kept for this session only. */
+            }
+          }}
+        >
+          <option value={0}>Never</option>
+          <option value={7}>After 7 days</option>
+          <option value={15}>After 15 days</option>
+          <option value={30}>After 30 days</option>
+        </select>
+      </label>
     </section>
   );
 }

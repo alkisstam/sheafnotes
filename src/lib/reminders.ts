@@ -80,6 +80,10 @@ export function reminderItems(notes: Note[]): ReminderItem[] {
   });
 }
 
+/** Standalone reminders completed more than [days] days before [now]; to-dos and reminders on notes are left alone. */
+export const staleDone = (notes: Note[], days: number, now: number) =>
+  notes.filter((n) => n.kind === 'reminder' && !n.trashedAt && n.doneAt && n.doneAt < now - days * 86_400_000).map((n) => n.id);
+
 export interface ReminderGroups {
   today: ReminderItem[];
   scheduled: ReminderItem[];

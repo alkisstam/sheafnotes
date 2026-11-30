@@ -93,7 +93,6 @@ export type View =
   | { type: 'all' }
   | { type: 'daily' }
   | { type: 'tasks' }
-  | { type: 'reminders' }
   | { type: 'pdfs' }
   | { type: 'pinned' }
   | { type: 'archive' }

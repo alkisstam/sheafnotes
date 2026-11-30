@@ -1,6 +1,6 @@
 import { db } from './db';
-import { advancedRemindAt, dueReminders, type Due } from './reminders';
-import { patchNote, setReminderDone } from './actions';
+import { advancedRemindAt, dueReminders, staleDone, type Due } from './reminders';
+import { openDaily, patchNote, setReminderDone, trashNotes } from './actions';
 import { store } from './store';
 
 // The page can only show notifications while it is open: a tab, the installed web app, or the desktop app (which keeps running in the tray).
@@ -86,17 +86,29 @@ async function tick(started: number) {
       void show(`${missed.length} missed reminders`, missed.map((d) => d.title).join(', '), 'missed', () => {
         window.desktop?.show();
         window.focus();
-        store.getState().setView({ type: 'reminders' });
+        void openDaily();
       });
     }
     for (const d of fresh) void show(d.title, d.taskId ? 'To-do' : 'Reminder', d.key, () => void open(d), d);
   }
+  const purge = purgeDays();
+  const stale = purge ? staleDone(notes, purge, now) : [];
+  if (stale.length) await trashNotes(stale);
   // Repeating reminders that have come round move on to their next time.
   const nowDate = new Date(now);
   for (const n of notes) {
     if (n.trashedAt || n.archivedAt) continue;
     const next = advancedRemindAt(n, nowDate);
     if (next) await patchNote(n.id, { remindAt: next });
+  }
+}
+
+/** Days after which completed reminders go to the Trash; 0 keeps them. Per device, like the other reminder settings. */
+export function purgeDays(): number {
+  try {
+    return Number(localStorage.getItem('cn.purgeDone')) || 0;
+  } catch {
+    return 0;
   }
 }
 
