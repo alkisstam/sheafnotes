@@ -90,7 +90,8 @@ fun DailyBody(
     tab?.let { RemindersBody(app, groups, colors, it, top, onOpen, onEdit, onEditTask, onSelecting); return }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         top()
-        item(key = "note:$day") {
+        // An empty daily note stays out of the way; + makes or opens it.
+        if (!note?.text.isNullOrBlank()) item(key = "note:$day") {
             var pressed by remember { mutableStateOf(false) }
             Column(
                 Modifier.fillMaxWidth().noteBounds("${note?.id}|daily", 0.dp).background(MaterialTheme.colorScheme.background).combinedClickable(

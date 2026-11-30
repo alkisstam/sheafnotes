@@ -1,0 +1,465 @@
+package io.cleannotes.app
+
+import android.text.format.DateFormat
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import androidx.core.content.edit
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlin.math.roundToInt
+
+private val HOUR = 56.dp
+private val GUTTER = 52.dp
+
+private fun weekDays(day: String): List<String> {
+    val d = LocalDate.parse(day)
+    val start = d.minusDays(((d.dayOfWeek.value % 7 - firstDayOfWeek() + 7) % 7).toLong())
+    return List(7) { start.plusDays(it.toLong()).toString() }
+}
+
+private fun timeText(t: LocalTime) = t.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+
+/** Port of the web's Agenda: the picked day, or its week on wide screens, as a timeline of reminders and timed to-dos. */
+@Composable
+fun Agenda(
+    app: App, all: List<NoteRow>, colors: Map<String, String>, dailyDay: MutableState<String>, week: Boolean,
+    onOpen: (String) -> Unit, onEdit: (String) -> Unit, onEditTask: (noteId: String, taskId: String) -> Unit,
+    onMore: (at: String, title: String?) -> Unit, modifier: Modifier = Modifier,
+) {
+    var day by dailyDay
+    val days = remember(week, day) { if (week) weekDays(day) else listOf(day) }
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) { while (true) { delay(60_000L - now.second * 1000L); now = LocalDateTime.now() } }
+    val today = now.toLocalDate().toString()
+    val timed = remember(all, days) { reminderItems(all).filter { it.at.toLocalDate().toString() in days }.groupBy { it.at.toLocalDate().toString() } }
+    val allDay = remember(all, days) {
+        all.filter { it.trashedAt == null && it.archivedAt == null }.flatMap {
+            extractTasks(it.id, it.title.ifBlank { "Untitled" }, JSONObject(it.raw).getJSONObject("content"))
+        }.filter { it.due in days && it.remind == null }.groupBy { it.due!! }
+    }
+    var add by remember { mutableStateOf<Add?>(null) }
+    // The block showing its resize handles, by item key.
+    var picked by remember { mutableStateOf<String?>(null) }
+    val hourPx = with(LocalDensity.current) { HOUR.toPx() }
+    val scroll = rememberScrollState()
+    LaunchedEffect(week) { scroll.scrollTo(((if (today in days) now.hour - 1 else 8).coerceAtLeast(0) * hourPx).roundToInt()) }
+    val c = MaterialTheme.colorScheme
+    val dark = LocalDark.current
+    val haptic = LocalHapticFeedback.current
+    val open = { r: ReminderItem ->
+        when {
+            r.taskId != null -> onEditTask(r.noteId, r.taskId)
+            r.kind == "reminder" -> onEdit(r.noteId)
+            else -> onOpen(r.noteId)
+        }
+    }
+
+    Surface(modifier, color = c.background) { Column {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton({ day = addDays(day, if (week) -7 else -1) }) { Icon(painterResource(R.drawable.ic_chevron_left), if (week) "Previous week" else "Previous day") }
+            Text(
+                if (week) "${shortDate(days.first())} – ${shortDate(days.last())}" else longDate(day),
+                Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            )
+            if (today !in days) TextButton({ day = today }) { Text("Today") }
+            IconButton({ day = addDays(day, if (week) 7 else 1) }) { Icon(painterResource(R.drawable.ic_chevron_right), if (week) "Next week" else "Next day") }
+        }
+        if (week) Row(Modifier.fillMaxWidth()) {
+            Spacer(Modifier.width(GUTTER))
+            days.forEach { d ->
+                val date = LocalDate.parse(d)
+                val on = d == today
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { day = d; app.todayView = "day" }.padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                    Text(
+                        "${date.dayOfMonth}", Modifier.size(28.dp).clip(CircleShape).background(if (on) c.primary else c.surface).padding(top = 4.dp),
+                        color = if (on) c.onPrimary else c.onSurface, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().heightIn(min = 36.dp)) {
+            Text("All day", Modifier.width(GUTTER).padding(top = 10.dp, end = 6.dp), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, textAlign = TextAlign.End)
+            days.forEach { d ->
+                Column(Modifier.weight(1f).heightIn(min = 36.dp).clickable { add = Add(d, null, null) }.padding(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    allDay[d].orEmpty().forEach { t ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(c.secondaryContainer).clickable { onEditTask(t.noteId, t.id) }.padding(4.dp, 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Tick(t.done, if (t.done) "Mark ${t.text} not done" else "Mark ${t.text} done", c.onSecondaryContainer) {
+                                app.scope.launch { app.setTaskAttrs(t.noteId, t.id, mapOf("checked" to !t.done)) }
+                            }
+                            Text(
+                                t.text, Modifier.padding(start = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium,
+                                color = c.onSecondaryContainer, textDecoration = if (t.done) TextDecoration.LineThrough else null,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalDivider()
+        Box(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 88.dp)) {
+            val line = c.outlineVariant
+            val gutterPx = with(LocalDensity.current) { GUTTER.toPx() }
+            Row(
+                Modifier.fillMaxWidth().height(HOUR * 24).drawBehind {
+                    for (h in 1..23) drawLine(line, Offset(gutterPx, h * hourPx), Offset(size.width, h * hourPx), 1f)
+                    if (days.size > 1) days.indices.forEach { i ->
+                        val x = gutterPx + i * (size.width - gutterPx) / days.size
+                        drawLine(line, Offset(x, 0f), Offset(x, size.height), 1f)
+                    }
+                },
+            ) {
+                val is24 = DateFormat.is24HourFormat(LocalContext.current)
+                Box(Modifier.width(GUTTER).fillMaxHeight()) {
+                    for (h in 1..23) Text(
+                        if (is24) "%02d:00".format(h) else LocalTime.of(h, 0).format(DateTimeFormatter.ofPattern("h a")),
+                        Modifier.offset(y = HOUR * h - 7.dp).width(GUTTER).padding(end = 6.dp),
+                        style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, textAlign = TextAlign.End,
+                    )
+                }
+                days.forEachIndexed { i, d ->
+                    // Hold and drag on an empty stretch: start and end minutes of the new item.
+                    var sweep by remember(d) { mutableStateOf<Pair<Int, Int>?>(null) }
+                    val minuteAt = { y: Float -> (y / hourPx * 60).toInt() }
+                    BoxWithConstraints(
+                        Modifier.weight(1f).fillMaxHeight().pointerInput(d, hourPx) {
+                            detectTapGestures { o ->
+                                if (picked != null) { picked = null; return@detectTapGestures }
+                                val m = (minuteAt(o.y) / 30 * 30).coerceIn(0, 1410)
+                                add = Add(d, m, null)
+                            }
+                        }.pointerInput(d, hourPx, timed) {
+                            var from = 0
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { o ->
+                                    // A hold on a block is the block's own; it picks the block instead.
+                                    val m = minuteAt(o.y)
+                                    if (timed[d].orEmpty().any { m - (it.at.hour * 60 + it.at.minute) in 0 until maxOf(it.minutes, 30) }) { from = -1; return@detectDragGesturesAfterLongPress }
+                                    picked = null
+                                    from = (m / 15 * 15).coerceIn(0, 1410)
+                                    sweep = from to from + 30
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                },
+                                onDragCancel = { sweep = null },
+                                onDragEnd = { sweep?.let { (a, b) -> add = Add(d, a, b - a) }; sweep = null },
+                            ) { change, _ ->
+                                if (from < 0) return@detectDragGesturesAfterLongPress
+                                change.consume()
+                                val to = ((minuteAt(change.position.y) + 14) / 15 * 15).coerceIn(0, 1440)
+                                // Dragging up from the start point selects the time before it.
+                                sweep = if (to >= from) from to maxOf(to, from + 30) else to.coerceAtMost(from - 15) to from + 15
+                            }
+                        },
+                    ) {
+                        val colW = maxWidth
+                        val colPx = constraints.maxWidth.toFloat()
+                        laneItems(timed[d].orEmpty()).forEach { lane ->
+                            key(lane.item.key) {
+                                Block(
+                                    app, lane, colW, colPx, hourPx, days, i, noteColor(colors[lane.item.noteId], dark), picked == lane.item.key,
+                                    onPick = { picked = lane.item.key },
+                                ) { if (picked != null) picked = null else open(lane.item) }
+                            }
+                        }
+                        sweep?.let { (a, b) ->
+                            Box(
+                                Modifier.offset(y = HOUR * (a / 60f)).fillMaxWidth().height(HOUR * ((b - a) / 60f)).padding(horizontal = 1.dp)
+                                    .clip(RoundedCornerShape(8.dp)).background(c.primary.copy(alpha = .15f)).border(2.dp, c.primary, RoundedCornerShape(8.dp)).padding(6.dp, 4.dp),
+                            ) {
+                                Text(
+                                    "${timeText(LocalTime.of(a / 60, a % 60))} – ${timeText(LocalTime.MIDNIGHT.plusMinutes(b.toLong()))}",
+                                    style = MaterialTheme.typography.labelMedium, color = c.primary, maxLines = 1,
+                                )
+                            }
+                        }
+                        if (d == today) {
+                            val y = HOUR * ((now.hour * 60 + now.minute) / 60f)
+                            Box(Modifier.offset(y = y - 1.dp).fillMaxWidth().height(2.dp).background(c.error).zIndex(2f))
+                            Box(Modifier.offset(x = (-4).dp, y = y - 5.dp).size(10.dp).clip(CircleShape).background(c.error).zIndex(2f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+    }
+    add?.let { QuickAdd(app, it, onMore) { add = null } }
+}
+
+/** A new item from the calendar: its day, start minute (null for all day) and length (null for the default). */
+private data class Add(val day: String, val start: Int?, val minutes: Int?)
+
+/** A small round tick for the agenda's tight rows. */
+@Composable
+private fun Tick(on: Boolean, label: String, color: Color, onClick: () -> Unit) = Box(
+    Modifier.size(16.dp).clip(CircleShape).border(1.5.dp, color, CircleShape).background(if (on) color else Color.Transparent)
+        .clickable(onClickLabel = label, onClick = onClick),
+)
+
+/**
+ * One timed item. Long-press picks it: an outline with a handle on its top and bottom edges to change its start or end.
+ * Dragging after the long-press moves it, across days in the week view.
+ */
+@Composable
+private fun Block(
+    app: App, lane: Lane, colW: Dp, colPx: Float, hourPx: Float, days: List<String>, index: Int, color: Color?, picked: Boolean,
+    onPick: () -> Unit, onClick: () -> Unit,
+) {
+    val r = lane.item
+    val haptic = LocalHapticFeedback.current
+    val c = MaterialTheme.colorScheme
+    var dy by remember { mutableFloatStateOf(0f) }
+    var dx by remember { mutableFloatStateOf(0f) }
+    var dTop by remember { mutableFloatStateOf(0f) }
+    var dEnd by remember { mutableFloatStateOf(0f) }
+    var held by remember { mutableStateOf(false) }
+    val reset = { dy = 0f; dx = 0f; dTop = 0f; dEnd = 0f }
+    LaunchedEffect(r.at, r.minutes) { reset() }
+    val base = r.at.hour * 60 + r.at.minute
+    val snap = { px: Float -> (px / hourPx * 60 / 15).roundToInt() * 15 }
+    // Functions, not values: the gesture handlers outlive a composition and must read the drag as it is now.
+    fun start() = if (dTop != 0f) (base + snap(dTop)).coerceIn(0, base + r.minutes - 15) else (base + snap(dy)).coerceIn(0, 1440 - minOf(r.minutes, 1425))
+    fun length() = if (dTop != 0f) base + r.minutes - start() else (r.minutes + snap(dEnd)).coerceIn(15, 1440 - start())
+    fun shift() = (dx / colPx).roundToInt().coerceIn(-index, days.size - 1 - index)
+    fun commit() {
+        held = false
+        val at = LocalDate.parse(days[index + shift()]).atStartOfDay().plusMinutes(start().toLong())
+        val minutes = length()
+        if (at == r.at && minutes == r.minutes) return reset()
+        app.scope.launch {
+            if (r.taskId != null) app.setTaskAttrs(r.noteId, r.taskId, mapOf("due" to at.toLocalDate().toString(), "remind" to at.toLocalTime().toString(), "minutes" to minutes))
+            else app.updateNote(r.noteId) { n, _ -> n.put("remindAt", at.toString().take(16)).put("minutes", minutes) }
+        }
+    }
+    val start = start()
+    val length = length()
+    val laneW = colW / lane.lanes
+    // Phone week columns: no room for the tick or the times, and titles keep to one line rather than break mid-word.
+    val narrow = laneW < 64.dp
+    val tall = length > 30 && !narrow
+    val fill = color ?: c.primaryContainer
+    val ink = if (color != null) c.onSurface else c.onPrimaryContainer
+    val shape = RoundedCornerShape(8.dp)
+    // The box reaches past the block by half a handle each way, so the handles can be grabbed where they stick out.
+    val pad = 12.dp
+
+    Box(
+        Modifier
+            .offset(x = laneW * lane.lane, y = HOUR * (start / 60f) - pad)
+            .width(laneW)
+            .height(maxOf(HOUR / 2, HOUR * (length / 60f)) - 2.dp + pad * 2)
+            .zIndex(if (held || picked) 1f else 0f)
+            .graphicsLayer { translationX = shift() * colPx },
+    ) {
+        Surface(
+            Modifier
+                .padding(horizontal = 1.dp, vertical = pad)
+                .fillMaxSize()
+                .pointerInput(r, colPx, hourPx, days, index) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { held = true; onPick(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                        onDragCancel = { held = false; reset() },
+                        onDragEnd = { commit() },
+                    ) { change, amount -> change.consume(); dx += amount.x; dy += amount.y }
+                }
+                // A long-press ends in a click on release; that one only picks the block.
+                .clickable(onClick = { if (!held) onClick() }),
+            shape = shape,
+            color = fill,
+            border = if (picked) BorderStroke(2.dp, c.primary) else null,
+            shadowElevation = if (held) 6.dp else 0.dp,
+        ) {
+            Row(Modifier.padding(4.dp, 3.dp), verticalAlignment = Alignment.Top) {
+                if (!narrow) Tick(r.done, if (r.done) "Mark ${r.title} not done" else "Mark ${r.title} done", ink) { app.scope.launch { tick(app, r) } }
+                Column(Modifier.padding(start = if (narrow) 0.dp else 4.dp)) {
+                    Text(
+                        r.title, maxLines = if (tall) 2 else 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold, color = ink, textDecoration = if (r.done) TextDecoration.LineThrough else null,
+                    )
+                    if (tall || (!narrow && (held || picked))) {
+                        val from = LocalTime.of(start / 60, start % 60)
+                        Text("${timeText(from)} – ${timeText(from.plusMinutes(length.toLong()))}", style = MaterialTheme.typography.labelSmall, color = ink, maxLines = 1)
+                    }
+                }
+            }
+        }
+        if (picked) {
+            Handle(Modifier.align(Alignment.TopStart).padding(start = 8.dp), c.primary, r, hourPx, { dTop += it }, ::commit, reset)
+            Handle(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp), c.primary, r, hourPx, { dEnd += it }, ::commit, reset)
+        }
+    }
+}
+
+/** A round grip on a picked block's edge; dragging it moves that edge. */
+@Composable
+private fun Handle(modifier: Modifier, color: Color, r: ReminderItem, hourPx: Float, onDrag: (Float) -> Unit, onEnd: () -> Unit, onCancel: () -> Unit) = Box(
+    modifier.size(24.dp).pointerInput(r, hourPx) {
+        detectVerticalDragGestures(onDragEnd = onEnd, onDragCancel = onCancel) { change, amount -> change.consume(); onDrag(amount) }
+    },
+    contentAlignment = Alignment.Center,
+) {
+    Box(Modifier.size(12.dp).clip(CircleShape).background(MaterialTheme.colorScheme.background).border(2.dp, color, CircleShape))
+}
+
+/** Tapping an empty slot or sweeping out a stretch: a title, reminder or to-do, and More… for the full reminder form. */
+@Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+private fun QuickAdd(app: App, add: Add, onMore: (at: String, title: String?) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    var reminder by remember { mutableStateOf(add.start != null) }
+    val allowReminders = rememberReminderPermission()
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val time = add.start?.let { "%02d:%02d".format(it / 60, it % 60) }
+    val at = "${add.day}T${time ?: "09:00"}"
+    val submit = {
+        val t = text.trim()
+        if (t.isNotEmpty()) {
+            if (reminder) { allowReminders(); app.scope.launch { app.newReminder(t, at, add.minutes) } }
+            else app.scope.launch { app.quickAddTask(t, add.day, time, add.day, add.minutes) }
+            onDismiss()
+        }
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(16.dp, 0.dp, 16.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val from = add.start?.let { LocalTime.of(it / 60, it % 60) }
+            Text(
+                longDate(add.day) + (from?.let { " · " + timeText(it) } ?: "") + (add.minutes?.let { " – " + timeText(from!!.plusMinutes(it.toLong())) } ?: ""),
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), placeholder = { Text("Title") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { submit() }),
+            )
+            Segments(listOf("Reminder", "To-do"), if (reminder) 0 else 1) { reminder = it == 0 }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (reminder) TextButton({ onDismiss(); onMore(at, text.trim().ifEmpty { null }) }) { Text("More…") }
+                Spacer(Modifier.width(8.dp))
+                Button(submit, enabled = text.isNotBlank()) { Text("Add") }
+            }
+        }
+    }
+}
+
+/** Today's Month, Week and Day as a floating pill; the picked one shows its name. Wide screens leave Month out, as the list shows it. */
+@Composable
+fun TodayPill(app: App, month: Boolean, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    val shown = app.todayView.takeIf { month || it != "month" } ?: "day"
+    Surface(modifier, shape = CircleShape, color = c.surfaceContainerHigh, shadowElevation = 6.dp) {
+        Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOfNotNull(
+                Triple("month", "Month", R.drawable.ic_calendar_days).takeIf { month },
+                Triple("week", "Week", R.drawable.ic_calendar_range),
+                Triple("day", "Day", R.drawable.ic_calendar_day),
+            ).forEach { (key, label, icon) ->
+                val on = key == shown
+                Row(
+                    Modifier.clip(CircleShape).background(if (on) c.secondaryContainer else Color.Transparent)
+                        .clickable(onClickLabel = label) { app.todayView = key }
+                        .animateContentSize(motion.fastSpatialSpec())
+                        .heightIn(min = 44.dp).padding(horizontal = if (on) 16.dp else 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(icon), if (on) null else label, Modifier.size(22.dp), tint = if (on) c.onSecondaryContainer else c.onSurfaceVariant)
+                    if (on) Text(label, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge, color = c.onSecondaryContainer)
+                }
+            }
+        }
+    }
+}
+
+/** Hides [visible] while the content scrolls down and shows it again on the way back up. */
+@Composable
+fun rememberHideOnScroll(visible: MutableState<Boolean>) = remember {
+    object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+            if (available.y < -4f) visible.value = false else if (available.y > 4f) visible.value = true
+            return Offset.Zero
+        }
+    }
+}

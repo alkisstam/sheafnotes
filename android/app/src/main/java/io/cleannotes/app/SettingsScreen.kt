@@ -294,7 +294,7 @@ private fun Choice(label: String, selected: Boolean, onSelect: () -> Unit) {
 
 /** A single choice as connected buttons: the picked one fills and rounds out. */
 @Composable
-private fun Segments(labels: List<String>, picked: Int, onPick: (Int) -> Unit) =
+fun Segments(labels: List<String>, picked: Int, onPick: (Int) -> Unit) =
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         labels.forEachIndexed { i, label ->
             ToggleButton(

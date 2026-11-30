@@ -99,6 +99,8 @@ fun advancedRemindAt(note: JSONObject, now: LocalDateTime): String? {
 data class ReminderItem(
     val key: String, val noteId: String, val taskId: String?, val title: String, val at: LocalDateTime, val repeat: String?, val favorite: Boolean, val done: Boolean, val kind: String,
     val ref: NoteRow? = null, val todos: List<TaskRef> = emptyList(), val images: List<String> = emptyList(),
+    /** Length on the Today calendar. */
+    val minutes: Int = 30,
 )
 
 /** Image ids of the pictures at the top level of a document. */
@@ -119,10 +121,11 @@ fun reminderItems(notes: List<NoteRow>): List<ReminderItem> {
             ReminderItem(
                 row.id, row.id, null, title, it, noteRepeat(note), note.optBoolean("favorite"), noteDone(note), row.kind, noteRef(note)?.let(byId::get),
                 if (mine) all.filter { t -> taskAt(t) == null } else emptyList(), if (mine) topImages(content) else emptyList(),
+                note.optInt("minutes").takeIf { m -> m > 0 } ?: 30,
             )
         }
         val tasks = all.mapNotNull { t ->
-            taskAt(t)?.let { ReminderItem(row.id + t.id, row.id, t.id, t.text, it, null, false, t.done, row.kind, row.takeIf { row.kind != "reminder" }) }
+            taskAt(t)?.let { ReminderItem(row.id + t.id, row.id, t.id, t.text, it, null, false, t.done, row.kind, row.takeIf { row.kind != "reminder" }, minutes = t.minutes ?: 30) }
         }
         listOfNotNull(own) + tasks
     }
@@ -133,6 +136,31 @@ fun staleDone(notes: List<NoteRow>, days: Int, now: Long): List<String> = notes.
     val done = JSONObject(it.raw).optLong("doneAt", 0)
     done > 0 && done < now - days * 86_400_000L
 }.map { it.id }
+
+data class Lane(val item: ReminderItem, val lane: Int, val lanes: Int)
+
+/** Port of laneItems(): items side by side where their times overlap, [lane] of [lanes] in their cluster. Short items count as half an hour. */
+fun laneItems(items: List<ReminderItem>): List<Lane> {
+    val out = mutableListOf<Lane>()
+    val cluster = mutableListOf<Pair<ReminderItem, Int>>()
+    val ends = mutableListOf<LocalDateTime>()
+    var clusterEnd = LocalDateTime.MIN
+    fun flush() {
+        cluster.forEach { (r, lane) -> out += Lane(r, lane, ends.size) }
+        cluster.clear()
+        ends.clear()
+    }
+    for (r in items.sortedBy { it.at }) {
+        val end = r.at.plusMinutes(maxOf(30, r.minutes).toLong())
+        if (!r.at.isBefore(clusterEnd)) flush()
+        var lane = ends.indexOfFirst { !it.isAfter(r.at) }
+        if (lane < 0) { ends += end; lane = ends.size - 1 } else ends[lane] = end
+        if (end.isAfter(clusterEnd)) clusterEnd = end
+        cluster += r to lane
+    }
+    flush()
+    return out
+}
 
 data class ReminderGroups(val today: List<ReminderItem>, val scheduled: List<ReminderItem>, val completed: List<ReminderItem>)
 

@@ -34,6 +34,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import org.json.JSONObject
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +69,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -181,6 +186,10 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
     // A new reminder's attached note, or the to-do ("noteId/taskId") whose reminder is edited.
     var reminderAttach by rememberSaveable { mutableStateOf<String?>(null) }
     var reminderTask by rememberSaveable { mutableStateOf<String?>(null) }
+    // A new reminder's time and title, from Today's calendar or + on another day.
+    var reminderAt by rememberSaveable { mutableStateOf<String?>(null) }
+    var reminderTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(reminderId) { if (reminderId == null) { reminderAt = null; reminderTitle = null } }
     // Opened from a home-screen widget: closing what it opened leaves the app instead of showing the list.
     var fromWidget by rememberSaveable { mutableStateOf(false) }
     val activity = LocalActivity.current
@@ -291,6 +300,7 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
             reminderTask?.takeIf { reminderId == "task" }?.split('/')?.let { it[0] to it[1] },
             onClose = { if (fromWidget) activity?.finish() else reminderId = null },
             onOpenNote = { reminderId = null; trail = emptyList(); openPdf = null; openId = it },
+            at = reminderAt, title = reminderTitle,
         )
     }
     val notePane = @Composable { id: String ->
@@ -308,6 +318,9 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
             )
         }
     }
+    val newReminder = { at: String?, title: String? ->
+        reminderAttach = null; reminderTask = null; reminderAt = at; reminderTitle = title; reminderId = "new"
+    }
     val listPane = @Composable {
         NoteList(
             app, syncing, snackbar, view, notes, listState, gridState, dailyDay,
@@ -323,10 +336,11 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
                     openId = id
                 }
             },
-            onNewReminder = { reminderAttach = null; reminderTask = null; reminderId = "new" },
+            onNewReminder = newReminder,
             onEditReminder = { reminderAttach = null; reminderTask = null; reminderId = it },
             onEditTask = remindTask,
             onRemindNote = { openFrom.value = ""; remindNote(it) },
+            agendaToggle = !split,
         )
     }
     if (split) {
@@ -336,7 +350,20 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
                 Box(Modifier.width(if (width >= SIDEBAR_WIDTH) 640.dp else 340.dp).fillMaxHeight()) { listPane() }
                 VerticalDivider()
                 Box(Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.background)) {
-                    openId?.let { notePane(it) } ?: Text(
+                    openId?.let { notePane(it) } ?: if (view == "daily") {
+                        val pillShown = remember { mutableStateOf(true) }
+                        Agenda(
+                            app, notes, remember(notes) { notes.associate { it.id to JSONObject(it.raw).optString("color") } }, dailyDay, app.todayView == "week",
+                            onOpen = { trail = emptyList(); openPdf = null; openId = it },
+                            onEdit = { reminderAttach = null; reminderTask = null; reminderId = it },
+                            onEditTask = remindTask, onMore = newReminder,
+                            modifier = Modifier.fillMaxSize().nestedScroll(rememberHideOnScroll(pillShown)).safeDrawingPadding().padding(top = 8.dp),
+                        )
+                        androidx.compose.animation.AnimatedVisibility(
+                            pillShown.value, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
+                            enter = androidx.compose.animation.slideInVertically { it * 2 }, exit = androidx.compose.animation.slideOutVertically { it * 2 },
+                        ) { TodayPill(app, month = false) }
+                    } else Text(
                         "Pick a note, or begin a new one",
                         Modifier.align(Alignment.Center),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

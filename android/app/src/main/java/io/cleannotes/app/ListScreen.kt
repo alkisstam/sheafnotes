@@ -139,6 +139,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -165,10 +166,11 @@ fun NoteList(
     onOpen: (String) -> Unit,
     onOpenPdf: (note: String, target: String) -> Unit,
     onNew: (notebook: String?, tag: String?) -> Unit,
-    onNewReminder: () -> Unit,
+    onNewReminder: (at: String?, title: String?) -> Unit,
     onEditReminder: (String) -> Unit,
     onEditTask: (noteId: String, taskId: String) -> Unit,
     onRemindNote: (String) -> Unit,
+    agendaToggle: Boolean,
 ) {
     val notebooks by app.db.dao().liveNotebooks().collectAsStateWithLifecycle(emptyList())
     val trashed by app.db.dao().liveTrash().collectAsStateWithLifecycle(emptyList())
@@ -191,6 +193,12 @@ fun NoteList(
     var sort by remember { mutableStateOf(ui.getString("sort", "updated")!!) }
     var sorting by remember { mutableStateOf(false) }
     var grid by remember { mutableStateOf(ui.getBoolean("grid", false)) }
+    // Phones switch Today between month, week and day with a pill at the bottom; wide screens show week or day beside the list.
+    val todayPill = agendaToggle && view == "daily"
+    val pillShown = remember { mutableStateOf(true) }
+    LaunchedEffect(view, app.todayView) { pillShown.value = true }
+    val hidePill = rememberHideOnScroll(pillShown)
+    var adding by remember { mutableStateOf(false) }
     // Not a column, so read from each note's JSON once per change to the notes.
     val created = remember(all) { all.associate { it.id to JSONObject(it.raw).optLong("createdAt") } }
     val colors = remember(all) { all.associate { it.id to JSONObject(it.raw).optString("color") } }
@@ -383,6 +391,17 @@ fun NoteList(
                             val wide = Modifier.size(48.dp, 40.dp)
                             Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
                             FilledTonalIconButton(onClick = { searching = true }, connectedShapes(0, n), wide) { Icon(Icons.Default.Search, "Search") }
+                            // Today has no menu; its + takes the place of the floating button.
+                            if (view == "daily") Box {
+                                FilledTonalIconButton(onClick = { adding = true }, connectedShapes(1, n), wide) { Icon(painterResource(R.drawable.ic_plus), "Add", Modifier.size(22.dp)) }
+                                Menu(adding, { adding = false }) {
+                                    MenuItem("Add reminder", {
+                                        adding = false
+                                        onNewReminder(dailyDay.value.takeIf { it != dateKey() }?.let { "${it}T09:00" }, null)
+                                    }, R.drawable.ic_bell)
+                                    MenuItem("Daily note", { adding = false; scope.launch { onOpen(app.dailyNote(dailyDay.value)) } }, R.drawable.ic_file_text)
+                                }
+                            }
                             if (layout) FilledTonalIconToggleButton(grid, {
                                 grid = it
                                 ui.edit { putBoolean("grid", grid) }
@@ -401,7 +420,7 @@ fun NoteList(
                                     }
                                 }
                             }
-                            Box {
+                            if (view != "daily") Box {
                             FilledTonalIconButton(onClick = { menu = true }, connectedShapes(n - 1, n), wide) { Icon(Icons.Default.MoreVert, "More") }
                             Menu(menu, { menu = false }) {
                                 if (tag != null) {
@@ -436,12 +455,13 @@ fun NoteList(
                         arrive.snapTo(0f)
                         arrive.animateTo(1f, motion.defaultSpatialSpec())
                     }
-                    Box(Modifier.fillMaxSize().graphicsLayer {
+                    Box(Modifier.fillMaxSize().nestedScroll(hidePill).graphicsLayer {
                         alpha = arrive.value.coerceIn(0f, 1f)
                         translationY = (1f - arrive.value) * 24.dp.toPx()
                     }) {
                     // Searching covers every view, as on the web.
                     if (query.isNotBlank()) SearchBody(app, all, query, onOpen, onOpenPdf)
+                    else if (todayPill && app.todayView != "month") Agenda(app, all, colors, dailyDay, app.todayView == "week", onOpen, onEditReminder, onEditTask, onNewReminder, Modifier.fillMaxSize())
                     else if (view == "daily") DailyBody(app, all, colors, dailyDay, onOpen, onEditReminder, onEditTask, onRemindNote, reminderGroups) { remindersSelecting = it }
                     else if (view == "tasks") TasksBody(app, tasks, onOpen)
                     else if (view == "pdfs") PdfsBody(app, all, onOpenPdf)
@@ -616,12 +636,16 @@ fun NoteList(
             FabScrim(fabOpen) { fabOpen = false }
             // New notes only where they would show up, as on the web; reminders from there and from Today.
             val notesHere = view == "all" || current != null || tag != null
-            if (!searching && !selecting && !remindersSelecting && (notesHere || view == "daily")) {
+            if (todayPill && !searching && !remindersSelecting) androidx.compose.animation.AnimatedVisibility(
+                pillShown.value, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
+                enter = androidx.compose.animation.slideInVertically(motion.defaultSpatialSpec()) { it * 2 },
+                exit = androidx.compose.animation.slideOutVertically(motion.defaultSpatialSpec()) { it * 2 },
+            ) { TodayPill(app, month = true) }
+            if (!searching && !selecting && notesHere) {
                 Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) {
                     MorphFab(fabOpen, { fabOpen = it }, Modifier.noteBounds(from.value.takeIf { it.endsWith("|fab") }, 16.dp)) {
                         if (notesHere) FabAction("New note", R.drawable.ic_square_pen) { fabOpen = false; onNew(current?.id, tag) }
-                        FabAction("Add reminder", R.drawable.ic_bell) { fabOpen = false; from.value = "rem:new|fab"; onNewReminder() }
-                        if (view == "daily") FabAction("Daily note", R.drawable.ic_file_text) { fabOpen = false; scope.launch { onOpen(app.dailyNote(dailyDay.value)) } }
+                        FabAction("Add reminder", R.drawable.ic_bell) { fabOpen = false; from.value = "rem:new|fab"; onNewReminder(null, null) }
                     }
                 }
             }

@@ -138,7 +138,11 @@ val REPEATS = listOf(null to "Don't repeat", "daily" to "Daily", "weekly" to "We
  * attached to [attach] if given. With [task] (note id to to-do id) it edits that to-do's own text, date and time instead.
  */
 @Composable
-fun ReminderScreen(app: App, id: String?, attach: String?, task: Pair<String, String>?, onClose: () -> Unit, onOpenNote: (String) -> Unit) {
+fun ReminderScreen(
+    app: App, id: String?, attach: String?, task: Pair<String, String>?, onClose: () -> Unit, onOpenNote: (String) -> Unit,
+    // A new reminder's time ("YYYY-MM-DDTHH:MM") and title, from Today's calendar.
+    at: String? = null, title: String? = null,
+) {
     // An existing reminder opens to view; Edit switches to the form, and Cancel goes back with the changes dropped.
     val existing = remember {
         id != null || task?.let { (noteId, taskId) ->
@@ -148,14 +152,14 @@ fun ReminderScreen(app: App, id: String?, attach: String?, task: Pair<String, St
     var editing by rememberSaveable { mutableStateOf(!existing) }
     var rev by rememberSaveable { mutableIntStateOf(0) }
     key(rev) {
-        ReminderForm(app, id, attach, task, onClose, onOpenNote, editing, if (existing) { on, drop -> editing = on; if (drop) rev++ } else null)
+        ReminderForm(app, id, attach, task, onClose, onOpenNote, editing, if (existing) { on, drop -> editing = on; if (drop) rev++ } else null, at, title)
     }
 }
 
 @Composable
 private fun ReminderForm(
     app: App, id: String?, attach: String?, task: Pair<String, String>?, onClose: () -> Unit, onOpenNote: (String) -> Unit,
-    editing: Boolean, onEdit: ((on: Boolean, drop: Boolean) -> Unit)?,
+    editing: Boolean, onEdit: ((on: Boolean, drop: Boolean) -> Unit)?, startAt: String?, given: String?,
 ) {
     val ro = !editing
     val ctx = LocalContext.current
@@ -177,12 +181,13 @@ private fun ReminderForm(
         note?.let(::noteRemindAt)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
             ?: todo?.let(::taskAt)
             ?: todo?.due?.let { runCatching { java.time.LocalDate.parse(it).atTime(nextHour.toLocalTime()) }.getOrNull() }
+            ?: startAt?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
             ?: nextHour
     }
     // Only to-do lists at the top of the document are edited here; anything else in it is kept as it is.
     val content = remember(id) { note?.getJSONObject("content") ?: JSONObject().put("type", "doc").put("content", JSONArray()) }
     val blocks = remember(id) { content.optJSONArray("content")?.let { a -> List(a.length()) { a.getJSONObject(it) } }.orEmpty() }
-    var title by rememberSaveable { mutableStateOf(note?.optString("title") ?: todo?.text ?: refRow?.title.orEmpty()) }
+    var title by rememberSaveable { mutableStateOf(note?.optString("title") ?: todo?.text ?: refRow?.title ?: given.orEmpty()) }
     var favorite by rememberSaveable { mutableStateOf(note?.optBoolean("favorite") ?: false) }
     var repeat by rememberSaveable { mutableStateOf(note?.let(::noteRepeat)) }
     val images = remember(id) { mutableStateListOf<String>().apply { addAll(topImages(content)) } }

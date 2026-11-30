@@ -20,4 +20,14 @@ class ReminderGroupsTest {
         listOf("Tomorrow" to listOf("2026-11-29"), "Next week" to listOf("2026-12-03"), "Later" to listOf("2026-12-10")),
         sections("2026-11-28", DayOfWeek.SUNDAY, "2026-11-29", "2026-12-03", "2026-12-10"),
     )
+
+    private fun timed(key: String, time: String, minutes: Int = 30) =
+        ReminderItem(key, key, null, key, java.time.LocalDateTime.parse("2026-11-30T$time"), null, false, false, "reminder", minutes = minutes)
+
+    // Overlapping items share lanes per cluster; a later free lane is reused, and a gap starts a new cluster.
+    @Test fun lanesForOverlaps() = assertEquals(
+        listOf(Triple("a", 0, 2), Triple("b", 1, 2), Triple("c", 1, 2), Triple("d", 0, 1)),
+        laneItems(listOf(timed("b", "09:15"), timed("a", "09:00", 60), timed("c", "09:45"), timed("d", "11:00", 10)))
+            .map { Triple(it.item.key, it.lane, it.lanes) },
+    )
 }

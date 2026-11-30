@@ -77,6 +77,13 @@ class App : Application() {
         scope.launch { sync.collectOrphans() }
     }
 
+    private val todayState by lazy { androidx.compose.runtime.mutableStateOf(ui.getString("todayView", "month")!!) }
+
+    /** How Today shows: "month", "week" or "day". Wide screens keep the month in the list and show week or day beside it. */
+    var todayView: String
+        get() = todayState.value
+        set(v) { todayState.value = v; ui.edit { putString("todayView", v) } }
+
     /** Days after which completed reminders go to the Trash; 0 keeps them. Per device, as on the web. */
     var purgeDays: Int
         get() = ui.getInt("purgeDone", 0)
@@ -214,13 +221,25 @@ class App : Application() {
     suspend fun setTaskAttrs(noteId: String, taskId: String, attrs: Map<String, Any?>) =
         updateNote(noteId, contentChanged = true) { n, _ -> n.put("content", patchTask(n.getJSONObject("content"), taskId, attrs)) }
 
-    /** Port of quickAddTask(): new tasks go to the end of today's note. */
-    suspend fun quickAddTask(text: String, due: String?, remind: String? = null) {
-        val id = dailyNote(dateKey())
+    /** Port of quickAddTask(): new tasks go to the end of [day]'s note. */
+    suspend fun quickAddTask(text: String, due: String?, remind: String? = null, day: String = dateKey(), minutes: Int? = null) {
+        val id = dailyNote(day)
         updateNote(id, contentChanged = true) { n, _ ->
-            val content = appendTask(n.getJSONObject("content"), UUID.randomUUID().toString(), text, due, remind)
+            val content = appendTask(n.getJSONObject("content"), UUID.randomUUID().toString(), text, due, remind, minutes)
             n.put("content", content).put("text", docText(content))
         }
+    }
+
+    /** A reminder with only a title and a time, as Today's calendar adds it. */
+    suspend fun newReminder(title: String, at: String, minutes: Int? = null) {
+        val now = System.currentTimeMillis()
+        saveNote(
+            JSONObject().put("id", UUID.randomUUID().toString()).put("title", title)
+                .put("content", JSONObject().put("type", "doc").put("content", JSONArray().put(JSONObject().put("type", "paragraph"))))
+                .put("text", "").put("notebookId", JSONObject.NULL).put("tags", JSONArray()).put("kind", "reminder").put("pinned", false)
+                .put("createdAt", now).put("updatedAt", now).put("trashedAt", JSONObject.NULL)
+                .put("remindAt", at).put("repeat", JSONObject.NULL).put("favorite", false).put("doneAt", JSONObject.NULL).put("noteRef", JSONObject.NULL).apply { if (minutes != null) put("minutes", minutes) },
+        )
     }
 
     /** Port of createSubNote(): the new note goes in its parent's notebook. */

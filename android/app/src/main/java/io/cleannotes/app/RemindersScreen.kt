@@ -350,7 +350,7 @@ private suspend fun deleteReminder(app: App, r: ReminderItem) = when {
 }
 
 /** A to-do ticks in its note; a repeating reminder moves to its next time; any other reminder is marked done, or undone. */
-private suspend fun tick(app: App, r: ReminderItem) {
+suspend fun tick(app: App, r: ReminderItem) {
     if (r.taskId != null) return app.setTaskAttrs(r.noteId, r.taskId, mapOf("checked" to !r.done))
     if (r.repeat != null && !r.done) app.updateNote(r.noteId) { n, _ -> n.put("remindAt", nextRepeat(r.at, r.repeat, maxOf(r.at, LocalDateTime.now())).toString().take(16)) }
     else setDone(app, r.noteId, r.kind == "reminder", !r.done)

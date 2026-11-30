@@ -122,6 +122,15 @@ class TasksTest {
         assertEquals(null, advancedRemindAt(note("2026-11-10T18:30").put("repeat", JSONObject.NULL), now))
     }
 
+    @Test fun readsLengthsOfRemindersAndTodos() {
+        val todo = JSONObject().put("type", "taskItem").put("attrs", JSONObject().put("id", "t").put("checked", false).put("due", "2026-11-30").put("remind", "09:00").put("minutes", 90))
+            .put("content", JSONArray().put(JSONObject().put("type", "paragraph").put("content", JSONArray().put(JSONObject().put("type", "text").put("text", "Gym")))))
+        val content = JSONObject().put("type", "doc").put("content", JSONArray().put(JSONObject().put("type", "taskList").put("content", JSONArray().put(todo))))
+        val note = noteRow(JSONObject().put("id", "n").put("title", "N").put("content", content).put("kind", "note").put("remindAt", "2026-11-30T10:00").put("minutes", 45)
+            .put("pinned", false).put("updatedAt", 1).put("trashedAt", JSONObject.NULL).put("notebookId", JSONObject.NULL).put("tags", JSONArray()))
+        assertEquals(mapOf("n" to 45, "nt" to 90), reminderItems(listOf(note)).associate { it.key to it.minutes })
+    }
+
     @Test fun findsStandaloneRemindersCompletedBeforeTheCutoff() {
         val day = 86_400_000L
         val now = 100 * day
