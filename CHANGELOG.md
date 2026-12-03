@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 — 2026-12-03
+
+### Added
+- New notes, sub-notes and note links open beside the current note when the window is wide enough. Click a note in the list to go back to one note, or close the side note with its X.
+- Right-click a note in the list → Open in split view.
+
 ## 1.7.0 — 2026-11-30
 
 ### Added
