@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  Archive, ArchiveRestore, Bell, ArrowDownAZ, CalendarPlus, Check, Clock, Copy, Download, FolderInput, Palette, PinOff, Share2, SquareCheck, Tag, X, FileText, Image as ImageIcon, Lock, Menu as MenuIcon, Pin, Plus, RotateCcw, Search, SearchX, Trash2, ChevronDown,
+  Archive, ArchiveRestore, Bell, ArrowDownAZ, CalendarPlus, Check, Clock, Copy, Download, FolderInput, Palette, PinOff, Share2, SquareCheck, Tag, X, FileText, Image as ImageIcon, Lock, Menu as MenuIcon, Pin, Plus, RotateCcw, Search, SearchX, Trash2, ChevronDown, Columns2,
 } from 'lucide-react';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { createNote, deleteForever, duplicateNote, nestNote, patchNotes, trashNotes, flushEditor, openDaily, quickAddTask, restoreNote, setTaskAttrs } from '../lib/actions';
@@ -66,6 +66,9 @@ const NoteRow = memo(function NoteRow({ note, active, notebook, hit, index, acti
   const ctxItems: MenuItem[] = ctx
     ? [
         ...(selectable ? [{ label: 'Select', icon: <SquareCheck size={14} />, run: () => store.getState().setSelected([note.id]) }] : []),
+        ...(!active && (document.querySelector('.editor-col')?.clientWidth ?? 0) >= 900
+          ? [{ label: 'Open in split view', icon: <Columns2 size={14} />, run: () => store.getState().openSide(note.id) }]
+          : []),
         ...noteMenuItems(note, active ? currentEditor() : null, reminded),
       ]
     : [];
