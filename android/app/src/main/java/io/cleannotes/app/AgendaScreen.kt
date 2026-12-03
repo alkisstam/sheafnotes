@@ -10,6 +10,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -85,7 +90,6 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val HOUR = 56.dp
 private val GUTTER = 52.dp
 
 private fun weekDays(day: String): List<String> {
@@ -117,7 +121,9 @@ fun Agenda(
     var add by remember { mutableStateOf<Add?>(null) }
     // The block showing its resize handles, by item key.
     var picked by remember { mutableStateOf<String?>(null) }
-    val hourPx = with(LocalDensity.current) { HOUR.toPx() }
+    var hour by remember { mutableFloatStateOf(app.ui.getFloat("agendaHour", 56f)) }
+    val hourDp = hour.dp
+    val hourPx = with(LocalDensity.current) { hourDp.toPx() }
     val scroll = rememberScrollState()
     LaunchedEffect(week) { scroll.scrollTo(((if (today in days) now.hour - 1 else 8).coerceAtLeast(0) * hourPx).roundToInt()) }
     val c = MaterialTheme.colorScheme
@@ -180,11 +186,27 @@ fun Agenda(
             }
         }
         HorizontalDivider()
-        Box(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 88.dp)) {
+        // Two fingers pinch the hour height; one finger is left to the scroll, taps and holds below.
+        Box(Modifier.weight(1f).pointerInput(Unit) {
+            awaitEachGesture {
+                var zoomed = false
+                do {
+                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                    if (e.changes.count { it.pressed } < 2) continue
+                    val next = (hour * e.calculateZoom()).coerceIn(28f, 160f)
+                    val anchor = scroll.value + e.calculateCentroid().y
+                    scroll.dispatchRawDelta(anchor * (next / hour - 1))
+                    hour = next
+                    zoomed = true
+                    e.changes.forEach { it.consume() }
+                } while (e.changes.any { it.pressed })
+                if (zoomed) app.ui.edit { putFloat("agendaHour", hour) }
+            }
+        }.verticalScroll(scroll).padding(bottom = 88.dp)) {
             val line = c.outlineVariant
             val gutterPx = with(LocalDensity.current) { GUTTER.toPx() }
             Row(
-                Modifier.fillMaxWidth().height(HOUR * 24).drawBehind {
+                Modifier.fillMaxWidth().height(hourDp * 24).drawBehind {
                     for (h in 1..23) drawLine(line, Offset(gutterPx, h * hourPx), Offset(size.width, h * hourPx), 1f)
                     if (days.size > 1) days.indices.forEach { i ->
                         val x = gutterPx + i * (size.width - gutterPx) / days.size
@@ -196,7 +218,7 @@ fun Agenda(
                 Box(Modifier.width(GUTTER).fillMaxHeight()) {
                     for (h in 1..23) Text(
                         if (is24) "%02d:00".format(h) else LocalTime.of(h, 0).format(DateTimeFormatter.ofPattern("h a")),
-                        Modifier.offset(y = HOUR * h - 7.dp).width(GUTTER).padding(end = 6.dp),
+                        Modifier.offset(y = hourDp * h - 7.dp).width(GUTTER).padding(end = 6.dp),
                         style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, textAlign = TextAlign.End,
                     )
                 }
@@ -239,14 +261,14 @@ fun Agenda(
                         laneItems(timed[d].orEmpty()).forEach { lane ->
                             key(lane.item.key) {
                                 Block(
-                                    app, lane, colW, colPx, hourPx, days, i, noteColor(colors[lane.item.noteId], dark), picked == lane.item.key,
+                                    app, lane, colW, colPx, hourPx, hourDp, days, i, noteColor(colors[lane.item.noteId], dark), picked == lane.item.key,
                                     onPick = { picked = lane.item.key },
                                 ) { if (picked != null) picked = null else open(lane.item) }
                             }
                         }
                         sweep?.let { (a, b) ->
                             Box(
-                                Modifier.offset(y = HOUR * (a / 60f)).fillMaxWidth().height(HOUR * ((b - a) / 60f)).padding(horizontal = 1.dp)
+                                Modifier.offset(y = hourDp * (a / 60f)).fillMaxWidth().height(hourDp * ((b - a) / 60f)).padding(horizontal = 1.dp)
                                     .clip(RoundedCornerShape(8.dp)).background(c.primary.copy(alpha = .15f)).border(2.dp, c.primary, RoundedCornerShape(8.dp)).padding(6.dp, 4.dp),
                             ) {
                                 Text(
@@ -256,7 +278,7 @@ fun Agenda(
                             }
                         }
                         if (d == today) {
-                            val y = HOUR * ((now.hour * 60 + now.minute) / 60f)
+                            val y = hourDp * ((now.hour * 60 + now.minute) / 60f)
                             Box(Modifier.offset(y = y - 1.dp).fillMaxWidth().height(2.dp).background(c.error).zIndex(2f))
                             Box(Modifier.offset(x = (-4).dp, y = y - 5.dp).size(10.dp).clip(CircleShape).background(c.error).zIndex(2f))
                         }
@@ -285,7 +307,7 @@ private fun Tick(on: Boolean, label: String, color: Color, onClick: () -> Unit) 
  */
 @Composable
 private fun Block(
-    app: App, lane: Lane, colW: Dp, colPx: Float, hourPx: Float, days: List<String>, index: Int, color: Color?, picked: Boolean,
+    app: App, lane: Lane, colW: Dp, colPx: Float, hourPx: Float, hourDp: Dp, days: List<String>, index: Int, color: Color?, picked: Boolean,
     onPick: () -> Unit, onClick: () -> Unit,
 ) {
     val r = lane.item
@@ -328,9 +350,9 @@ private fun Block(
 
     Box(
         Modifier
-            .offset(x = laneW * lane.lane, y = HOUR * (start / 60f) - pad)
+            .offset(x = laneW * lane.lane, y = hourDp * (start / 60f) - pad)
             .width(laneW)
-            .height(maxOf(HOUR / 2, HOUR * (length / 60f)) - 2.dp + pad * 2)
+            .height(maxOf(hourDp / 2, hourDp * (length / 60f)) - 2.dp + pad * 2)
             .zIndex(if (held || picked) 1f else 0f)
             .graphicsLayer { translationX = shift() * colPx },
     ) {
@@ -403,7 +425,7 @@ private fun QuickAdd(app: App, add: Add, onMore: (at: String, title: String?) ->
             onDismiss()
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(16.dp, 0.dp, 16.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val from = add.start?.let { LocalTime.of(it / 60, it % 60) }
             Text(
