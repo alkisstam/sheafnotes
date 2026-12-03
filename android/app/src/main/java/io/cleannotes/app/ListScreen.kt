@@ -171,6 +171,8 @@ fun NoteList(
     onEditTask: (noteId: String, taskId: String) -> Unit,
     onRemindNote: (String) -> Unit,
     agendaToggle: Boolean,
+    /** False while two notes take the room, so the sidebar slides in as on phones. */
+    sidebar: Boolean = true,
 ) {
     val notebooks by app.db.dao().liveNotebooks().collectAsStateWithLifecycle(emptyList())
     val trashed by app.db.dao().liveTrash().collectAsStateWithLifecycle(emptyList())
@@ -254,7 +256,7 @@ fun NoteList(
     BackHandler(selecting && !drawer.isOpen) { selected = null }
     BackHandler(fabOpen && !drawer.isOpen) { fabOpen = false }
     // Wide screens keep the sidebar open beside the list, as the web does; phones slide it in.
-    val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= SIDEBAR_WIDTH
+    val wide = sidebar && with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= SIDEBAR_WIDTH
     val openNote = LocalOpenNote.current
     val motion = MaterialTheme.motionScheme
     val sheet: @Composable () -> Unit = {

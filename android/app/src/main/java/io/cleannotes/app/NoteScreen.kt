@@ -89,6 +89,9 @@ import kotlinx.coroutines.runBlocking
 fun NoteScreen(
     app: App, id: String, tag: String?, pdf: String?, peekBack: Boolean, onClose: () -> Unit, onOpenTag: (String) -> Unit, onOpenNote: (String) -> Unit, onFollowLink: (String) -> Unit,
     onRemindNote: (String) -> Unit, onRemindTask: (noteId: String, taskId: String) -> Unit,
+    /** Set when a new note opens beside this one, which then stays. */
+    onNewNote: ((String) -> Unit)? = null,
+    side: Boolean = false,
 ) {
     val live by app.db.dao().liveNotes().collectAsStateWithLifecycle(emptyList())
     val allTags = remember(live) { allTagPaths(live.map { it.tagList }) }
@@ -166,7 +169,7 @@ fun NoteScreen(
                 Column(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize().imePadding()) {
                     val openable = remember(n.raw, unlocked) { app.lock.isOpenable(n) }
                     if (!openable) LockedPanel(app, Modifier.weight(1f))
-                    else NoteView(app, n, view, pdf, path, remember(live, id) { linkedReminder(live, id)?.let { noteRemindAt(JSONObject(it.raw)) } }, Modifier.weight(1f).fillMaxWidth())
+                    else NoteView(app, n, view, pdf, path, remember(live, id) { linkedReminder(live, id)?.let { noteRemindAt(JSONObject(it.raw)) } }, Modifier.weight(1f).fillMaxWidth(), side)
                 }
             }
         }
@@ -179,8 +182,8 @@ fun NoteScreen(
                 val open = { leaving: Boolean, make: suspend () -> String? ->
                     adding = false
                     view.flush {
-                        if (leaving) discard()
-                        app.scope.launch { make()?.let { withContext(Dispatchers.Main) { onOpenNote(it) } } }
+                        if (leaving && onNewNote == null) discard()
+                        app.scope.launch { make()?.let { withContext(Dispatchers.Main) { (onNewNote ?: onOpenNote)(it) } } }
                     }
                 }
                 FabAction("New note", R.drawable.ic_square_pen) { open(true) { app.newNote(note?.notebookId, tag) } }

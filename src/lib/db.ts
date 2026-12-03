@@ -1,7 +1,9 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { Note, NoteImage, Notebook, PdfBlob, PdfFile, Tombstone } from './types';
 
-export const db = new Dexie('clean-notes') as Dexie & {
+// The Android app's second note pane caches its note apart, since opening a note clears this cache.
+const side = new URLSearchParams(globalThis.location?.search).has('side');
+export const db = new Dexie(side ? 'clean-notes-side' : 'clean-notes') as Dexie & {
   notes: EntityTable<Note, 'id'>;
   notebooks: EntityTable<Notebook, 'id'>;
   files: EntityTable<PdfFile, 'id'>;

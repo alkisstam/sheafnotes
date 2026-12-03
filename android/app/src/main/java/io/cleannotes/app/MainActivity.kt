@@ -105,6 +105,8 @@ val LocalOpenNote = compositionLocalOf<String?> { null }
 
 val SPLIT_WIDTH = 700.dp
 val SIDEBAR_WIDTH = 1200.dp
+/** From here a new note or a followed link opens beside the open note. */
+val TWO_NOTES_WIDTH = 1000.dp
 
 val LocalBackPeek = staticCompositionLocalOf { mutableStateOf(false) }
 
@@ -178,6 +180,8 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
     val snackbar = remember { SnackbarHostState() }
     var syncing by remember { mutableStateOf(false) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    // A second note open beside [openId] on wide screens.
+    var sideId by rememberSaveable { mutableStateOf<String?>(null) }
     // Notes left by following a link, so closing a note returns to the one that linked to it.
     var trail by rememberSaveable { mutableStateOf(listOf<String>()) }
     var connecting by rememberSaveable { mutableStateOf(false) }
@@ -224,6 +228,9 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
     val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     // From here the list stays beside the open note.
     val split = width >= SPLIT_WIDTH
+    val twoNotes = width >= TWO_NOTES_WIDTH
+    // Gone when the screen narrows, or when the list opens the same note.
+    LaunchedEffect(twoNotes, openId) { if (!twoNotes || openId == null || sideId == openId) sideId = null }
     val runSync = {
         if (!syncing && paired) scope.launch {
             syncing = true
@@ -253,6 +260,7 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
             reminderId = null
             view = "all"
             trail = emptyList()
+            sideId = null
             openPdf = null
             openFrom.value = ""
             fromWidget = intent.getBooleanExtra("widget", false)
@@ -280,6 +288,7 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
         fromWidget = false
         view = "all"
         trail = emptyList()
+        sideId = null
         openPdf = null
         openId = note
         // Last, because changing the key cancels this effect.
@@ -299,7 +308,7 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
             app, reminderId.takeIf { it != "new" && it != "task" }, reminderAttach,
             reminderTask?.takeIf { reminderId == "task" }?.split('/')?.let { it[0] to it[1] },
             onClose = { if (fromWidget) activity?.finish() else reminderId = null },
-            onOpenNote = { reminderId = null; trail = emptyList(); openPdf = null; openId = it },
+            onOpenNote = { reminderId = null; trail = emptyList(); sideId = null; openPdf = null; openId = it },
             at = reminderAt, title = reminderTitle,
         )
     }
@@ -308,13 +317,34 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
         key(id) {
             NoteScreen(
                 app, id, view.removePrefix("tag:").takeIf { view.startsWith("tag:") }, openPdf, peekBack = trail.isEmpty() && !fromWidget && !split,
-                onClose = { if (fromWidget && trail.isEmpty()) activity?.finish() else { openId = trail.lastOrNull(); trail = trail.dropLast(1); openPdf = null } },
+                onClose = {
+                    if (fromWidget && trail.isEmpty()) activity?.finish()
+                    // The note beside takes its place.
+                    else if (sideId != null) { openId = sideId; sideId = null; trail = emptyList(); openPdf = null }
+                    else { openId = trail.lastOrNull(); trail = trail.dropLast(1); openPdf = null }
+                },
                 onOpenTag = { fromWidget = false; openId = null; trail = emptyList(); view = "tag:$it" },
                 onOpenNote = { openId = it },
-                onFollowLink = { trail = trail + id; openId = it; openPdf = null },
+                onFollowLink = { if (twoNotes) sideId = it else { trail = trail + id; openId = it; openPdf = null } },
                 // Opened from inside a note, so there is no card to grow out of.
                 onRemindNote = { openFrom.value = ""; remindNote(it) },
                 onRemindTask = { n, t -> openFrom.value = ""; remindTask(n, t) },
+                onNewNote = if (twoNotes) { it -> sideId = it } else null,
+            )
+        }
+    }
+    val sidePane = @Composable { id: String ->
+        key(id) {
+            NoteScreen(
+                app, id, view.removePrefix("tag:").takeIf { view.startsWith("tag:") }, null, peekBack = false,
+                onClose = { sideId = null },
+                onOpenTag = { fromWidget = false; openId = null; trail = emptyList(); view = "tag:$it" },
+                onOpenNote = { sideId = it },
+                onFollowLink = { sideId = it },
+                onRemindNote = { openFrom.value = ""; remindNote(it) },
+                onRemindTask = { n, t -> openFrom.value = ""; remindTask(n, t) },
+                onNewNote = { sideId = it },
+                side = true,
             )
         }
     }
@@ -326,14 +356,17 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
             app, syncing, snackbar, view, notes, listState, gridState, dailyDay,
             onView = { view = it },
             onSync = { runSync() },
-            onOpen = { trail = emptyList(); openPdf = null; openId = it },
-            onOpenPdf = { note, target -> openPdf = target; openId = note },
+            onOpen = { trail = emptyList(); sideId = null; openPdf = null; openId = it },
+            onOpenPdf = { note, target -> sideId = null; openPdf = target; openId = note },
             onNew = { nb, tag ->
                 scope.launch {
                     val id = app.newNote(nb, tag)
                     // The new note grows out of the + button, as a card's note grows out of the card.
-                    openFrom.value = "$id|fab"
-                    openId = id
+                    if (twoNotes && openId != null) sideId = id
+                    else {
+                        openFrom.value = "$id|fab"
+                        openId = id
+                    }
                 }
             },
             onNewReminder = newReminder,
@@ -341,13 +374,15 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
             onEditTask = remindTask,
             onRemindNote = { openFrom.value = ""; remindNote(it) },
             agendaToggle = !split,
+            sidebar = sideId == null,
         )
     }
     if (split) {
         CompositionLocalProvider(LocalOpenFrom provides openFrom, LocalBackPeek provides peeking, LocalOpenNote provides openId) {
             Row(Modifier.fillMaxSize()) {
                 // Sidebar and list from 1200dp, as the list keeps its own permanent drawer there.
-                Box(Modifier.width(if (width >= SIDEBAR_WIDTH) 640.dp else 340.dp).fillMaxHeight()) { listPane() }
+                // Two notes take the sidebar's room.
+                Box(Modifier.width(if (width >= SIDEBAR_WIDTH && sideId == null) 640.dp else 340.dp).fillMaxHeight()) { listPane() }
                 VerticalDivider()
                 Box(Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.background)) {
                     openId?.let { notePane(it) } ?: if (view == "daily") {
@@ -369,6 +404,10 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyLarge,
                     )
+                }
+                sideId?.takeIf { twoNotes && openId != null }?.let { id ->
+                    VerticalDivider()
+                    Box(Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.background)) { sidePane(id) }
                 }
             }
             if (reminderId != null) Dialog(

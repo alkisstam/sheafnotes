@@ -169,7 +169,7 @@ private fun withLinkItem(callback: ActionMode.Callback, state: NoteViewState) = 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 /** `path` is the breadcrumb as JSON text: {notebook, parents: [{id, title}]}. */
-fun NoteView(app: App, note: NoteRow, state: NoteViewState, pdf: String?, path: String?, remindAt: String?, modifier: Modifier = Modifier) {
+fun NoteView(app: App, note: NoteRow, state: NoteViewState, pdf: String?, path: String?, remindAt: String?, modifier: Modifier = Modifier, side: Boolean = false) {
     val dark = LocalDark.current
     val deviceFonts = !LocalWebFonts.current
     var payload by remember { mutableStateOf<String?>(null) }
@@ -362,7 +362,7 @@ fun NoteView(app: App, note: NoteRow, state: NoteViewState, pdf: String?, path: 
                         ready = true
                     }
                 }
-                loadUrl(PAGE)
+                loadUrl(if (side) "$PAGE?side" else PAGE)
                 state.web = this
             }
         },
