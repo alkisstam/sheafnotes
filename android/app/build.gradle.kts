@@ -17,8 +17,8 @@ android {
         applicationId = "com.alkisstam.notes"
         minSdk = 26
         targetSdk = 36
-        versionCode = 24
-        versionName = "1.10.0"
+        versionCode = 25
+        versionName = "1.11.0"
     }
 
     // The release key never enters the repo: its path and passwords come from ~/.gradle/gradle.properties

@@ -1,5 +1,14 @@
 # Changelog — Android app
 
+## 1.11.0 — 2026-12-03
+
+### Added
+- Pinch the week or day calendar to zoom in and out; the zoom level is kept.
+- On wide screens, a new note or a note link opens beside the current note.
+
+### Fixed
+- The pop-up for adding a reminder or to-do from the calendar no longer slips under the keyboard.
+
 ## 1.10.0 — 2026-11-30
 
 ### Added
