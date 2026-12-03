@@ -9,12 +9,13 @@ import { renameTagIn } from './tags';
 import { appendTask, checkAllTasks, extractTasks, patchTask, renameTask } from './tasks';
 import type { Note, Tombstone, View } from './types';
 
-/** The open editor registers this so other actions can save its pending keystrokes first. */
-let flusher: (() => void) | null = null;
-export const registerFlusher = (fn: (() => void) | null) => {
-  flusher = fn;
+/** Open editors register this so other actions can save their pending keystrokes first. */
+const flushers = new Set<() => void>();
+export const registerFlusher = (fn: () => void) => {
+  flushers.add(fn);
+  return () => void flushers.delete(fn);
 };
-export const flushEditor = () => flusher?.();
+export const flushEditor = () => flushers.forEach((f) => f());
 
 const bury = (table: Tombstone['table'], ids: string[]) =>
   db.tombstones.bulkPut(ids.map((id) => ({ id, table, deletedAt: Date.now() })));
@@ -50,7 +51,7 @@ export async function createNote(view: View = store.getState().view, patch: Part
   // A new note must be visible in the list, so leave views that cannot show it.
   if (!['all', 'notebook', 'tag'].includes(view.type)) s.setView({ type: 'all' });
   s.setQuery('');
-  s.openNote(note.id, { focusTitle: !patch.title });
+  s.openSide(note.id, { focusTitle: !patch.title });
   return note;
 }
 
@@ -69,7 +70,7 @@ export async function createSubNote(parentId: string) {
   if (!['all', 'notebook', 'tag'].includes(view.type)) s.setView({ type: 'all' });
   s.setQuery('');
   if (s.collapsedNotes.includes(parentId)) s.toggleNote(parentId);
-  s.openNote(note.id, { focusTitle: true });
+  s.openSide(note.id, { focusTitle: true });
 }
 
 /** Puts a note and its sub-notes under another note, in that note's notebook. */

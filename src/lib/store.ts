@@ -73,6 +73,8 @@ interface State {
   view: View;
   reminder: ReminderEdit | null;
   noteId: string | null;
+  /** A second note open beside [noteId] on wide screens. */
+  sideId: string | null;
   query: string;
   dailyDate: string;
   /** In Today, whether the third column shows a note instead of the calendar. */
@@ -103,6 +105,9 @@ interface State {
   setView: (view: View) => void;
   editReminder: (r: ReminderEdit | null) => void;
   openNote: (id: string | null, opts?: { taskId?: string; focusTitle?: boolean }) => void;
+  /** Opens beside the current note when there is room, else like openNote. */
+  openSide: (id: string, opts?: { focusTitle?: boolean }) => void;
+  closeSide: () => void;
   travel: (dir: 'back' | 'fwd') => Promise<void>;
   setQuery: (q: string) => void;
   setDailyDate: (d: string) => void;
@@ -133,6 +138,7 @@ export const useStore = create<State>((set, get) => ({
   view: ((v: View | { type: 'reminders' }) => (v.type === 'reminders' ? { type: 'daily' } : v) as View)(read('cn.view', { type: 'all' })),
   reminder: null,
   noteId: read<string | null>('cn.note', null),
+  sideId: null,
   query: '',
   dailyDate: dateKey(),
   dayNote: false,
@@ -172,6 +178,7 @@ export const useStore = create<State>((set, get) => ({
     const prev = get().noteId;
     set({
       noteId,
+      sideId: null,
       reminder: null,
       dayNote: true,
       pane: noteId ? 'editor' : get().pane,
@@ -181,6 +188,14 @@ export const useStore = create<State>((set, get) => ({
       ...(prev && noteId && prev !== noteId && { back: [...get().back, prev].slice(-100), fwd: [] }),
     });
   },
+  openSide: (id, opts) => {
+    const s = get();
+    const showing = s.noteId && !(s.view.type === 'daily' && !s.dayNote) && id !== s.noteId;
+    const room = (document.querySelector('.editor-col')?.clientWidth ?? 0) >= 900;
+    if (!showing || !room) return s.openNote(id, opts);
+    set({ sideId: id, reminder: null, pane: 'editor', focusTaskId: null, focusTitle: opts?.focusTitle ?? false, pdf: null });
+  },
+  closeSide: () => set({ sideId: null }),
   travel: async (dir) => {
     const other = dir === 'back' ? 'fwd' : 'back';
     const stack = [...get()[dir]];
@@ -190,7 +205,7 @@ export const useStore = create<State>((set, get) => ({
       const cur = get().noteId;
       if (!note || note.trashedAt || id === cur) continue;
       write('cn.note', id);
-      set({ [dir]: stack, [other]: cur ? [...get()[other], cur] : get()[other], noteId: id, dayNote: true, pane: 'editor', focusTaskId: null, focusTitle: false, pdf: null } as Partial<State>);
+      set({ [dir]: stack, [other]: cur ? [...get()[other], cur] : get()[other], noteId: id, ...(id === get().sideId && { sideId: null }), dayNote: true, pane: 'editor', focusTaskId: null, focusTitle: false, pdf: null } as Partial<State>);
       return;
     }
     set({ [dir]: [] } as Partial<State>);

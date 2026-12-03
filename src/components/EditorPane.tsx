@@ -4,7 +4,7 @@ import {
 import { lazy, Component, Fragment, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createNote, createSubNote, deleteForever, duplicateNote, editTags, journalEdit, openDaily, patchNote, remindNote, restoreNote, trashNote } from '../lib/actions';
 import { addDays, dateKey, fullDate, fullDateTime, relativeTime } from '../lib/dates';
-import { currentEditor, editorHooks, linkToNote, NoteEditor } from '../editor/NoteEditor';
+import { linkToNote, NoteEditor } from '../editor/NoteEditor';
 import { store, useStore } from '../lib/store';
 import { noteBg, noteTone } from '../lib/colors';
 import { normalizeTag } from '../lib/tags';
@@ -247,12 +247,13 @@ function LockedPanel() {
   );
 }
 
-function Document({ note, notes, notebooks, allTags }: { note: Note; notes: Note[]; notebooks: Notebook[]; allTags: string[] }) {
+function Document({ note, notes, notebooks, allTags, side }: { note: Note; notes: Note[]; notebooks: Notebook[]; allTags: string[]; side?: boolean }) {
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const focusMode = useStore((s) => s.focusMode);
   const showToolbar = useStore((s) => s.showToolbar);
   const toggleFocus = useStore((s) => s.toggleFocus);
-  const focusTitle = useStore((s) => s.focusTitle);
+  // Only the newest of two open notes takes a focus request.
+  const focusTitle = useStore((s) => s.focusTitle && Boolean(s.sideId) === Boolean(side));
   const setPane = useStore((s) => s.setPane);
   const back = useStore((s) => s.back);
   const fwd = useStore((s) => s.fwd);
@@ -267,14 +268,8 @@ function Document({ note, notes, notebooks, allTags }: { note: Note; notes: Note
 
   // Re-render on every editor change, so Undo and Redo show whether there is anything to do.
   const [, tick] = useState(0);
-  useEffect(() => {
-    editorHooks.onChange = () => tick((n) => n + 1);
-    tick((n) => n + 1);
-    return () => {
-      editorHooks.onChange = null;
-    };
-  }, []);
-  const editor = currentEditor();
+  const editorRef = useRef<Editor | null>(null);
+  const editor = editorRef.current;
 
   useEffect(() => {
     if (!editingTitle.current) setTitle(note.title);
@@ -339,10 +334,12 @@ function Document({ note, notes, notebooks, allTags }: { note: Note; notes: Note
   return (
     <>
       <header className="doc-bar">
-        <button type="button" className="icon-btn phone-only" aria-label="Back to list" onClick={() => setPane('list')}>
-          <ArrowLeft size={18} />
-        </button>
-        {!inTrash && (
+        {!side && (
+          <button type="button" className="icon-btn phone-only" aria-label="Back to list" onClick={() => setPane('list')}>
+            <ArrowLeft size={18} />
+          </button>
+        )}
+        {!inTrash && !side && (
           <div className="doc-history">
             <button type="button" className="icon-btn" aria-label="Previous note" title="Back" disabled={!back.length} onClick={() => void travel('back')}>
               <ArrowLeft size={15} />
@@ -372,7 +369,7 @@ function Document({ note, notes, notebooks, allTags }: { note: Note; notes: Note
           </label>
         )}
         <span className="doc-spacer" />
-        {inToday && (
+        {inToday && !side && (
           <button type="button" className="icon-btn" aria-label="Show calendar" title="Calendar" onClick={() => store.getState().showDayCalendar()}>
             <CalendarDays size={15} />
           </button>
@@ -446,6 +443,11 @@ function Document({ note, notes, notebooks, allTags }: { note: Note; notes: Note
             />
           </>
         )}
+        {side && (
+          <button type="button" className="icon-btn" aria-label="Close side note" title="Close" onClick={() => store.getState().closeSide()}>
+            <X size={15} />
+          </button>
+        )}
       </header>
 
       <div className="doc-scroll">
@@ -479,7 +481,7 @@ function Document({ note, notes, notebooks, allTags }: { note: Note; notes: Note
             onKeyDown={(e) => {
               if (e.key === 'Enter' || (e.key === 'ArrowDown' && e.currentTarget.selectionStart === title.length)) {
                 e.preventDefault();
-                (document.querySelector('.prose') as HTMLElement | null)?.focus();
+                (e.currentTarget.closest('.doc')?.querySelector('.prose') as HTMLElement | null)?.focus();
               }
             }}
           />
@@ -492,7 +494,7 @@ function Document({ note, notes, notebooks, allTags }: { note: Note; notes: Note
             </button>
           )}
           <Boundary message="This note could not be displayed." resetKey={note.id}>
-            {opened ? <NoteEditor note={opened} readOnly={inTrash} /> : note.locked && !isOpenable(note) ? <LockedPanel /> : null}
+            {opened ? <NoteEditor note={opened} readOnly={inTrash} editorRef={editorRef} onTransaction={() => tick((n) => n + 1)} /> : note.locked && !isOpenable(note) ? <LockedPanel /> : null}
           </Boundary>
         </article>
       </div>
@@ -506,6 +508,9 @@ function Document({ note, notes, notebooks, allTags }: { note: Note; notes: Note
 
 export function EditorPane({ notes, notebooks, allTags }: { notes: Note[]; notebooks: Notebook[]; allTags: string[] }) {
   const noteId = useStore((s) => s.noteId);
+  const sideId = useStore((s) => s.sideId);
+  const side = notes.find((n) => n.id === sideId && !n.trashedAt && n.kind !== 'reminder');
+  const sideBg = noteBg(side?.color);
   const pdf = useStore((s) => s.pdf);
   const note = notes.find((n) => n.id === noteId);
   const bg = noteBg(note?.color);
@@ -537,6 +542,11 @@ export function EditorPane({ notes, notebooks, allTags }: { notes: Note[]; noteb
             </div>
           )}
         </div>
+        {side && !agenda && !edit && note && (
+          <div className="doc-pane side-pane" data-color={sideBg ? '' : undefined} data-tone={noteTone(side.color)} style={sideBg ? ({ '--note-bg': sideBg } as React.CSSProperties) : undefined}>
+            <Document key={side.id} side note={side} notes={notes} notebooks={notebooks} allTags={allTags} />
+          </div>
+        )}
         {pdf && (
           <div className="pdf-pane">
             <Boundary message="This PDF could not be displayed." resetKey={pdf.fileId}>

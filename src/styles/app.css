@@ -447,6 +447,7 @@ kbd { font: 500 10.5px var(--font-mono); color: var(--ink-3); }
 .editor-split { display: flex; height: 100%; position: relative; }
 .doc-pane { flex: 1 1 50%; min-width: 0; display: flex; flex-direction: column; height: 100%; }
 .doc-pane[data-color], .doc-scroll[data-color] { background: var(--note-bg); }
+.side-pane { border-left: 1px solid var(--line); }
 .doc-bar { height: 52px; flex: none; padding: 0 12px; display: flex; align-items: center; gap: 3px; }
 .doc-spacer { flex: 1; }
 .doc-daily-nav, .doc-history { display: flex; align-items: center; gap: 2px; }

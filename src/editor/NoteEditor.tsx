@@ -216,7 +216,7 @@ export const noteLinks = {
   pick: (apply: (id: string, title: string) => void, unlink?: () => void) => store.getState().setDialog({ kind: 'pickNote', onPick: apply, onUnlink: unlink }),
   open: async (id: string) => {
     const note = await db.notes.get(id);
-    if (note && !note.trashedAt) store.getState().openNote(id);
+    if (note && !note.trashedAt) store.getState().openSide(id);
     else store.getState().showToast({ message: 'That note was deleted' });
   },
 };
@@ -1041,9 +1041,10 @@ interface Props {
   note: Note;
   readOnly?: boolean;
   editorRef?: RefObject<Editor | null>;
+  onTransaction?: () => void;
 }
 
-export function NoteEditor({ note, readOnly, editorRef }: Props) {
+export function NoteEditor({ note, readOnly, editorRef, onTransaction }: Props) {
   const writer = useMemo(() => crypto.randomUUID(), []);
   const pending = useRef<JSONContent | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -1063,13 +1064,8 @@ export function NoteEditor({ note, readOnly, editorRef }: Props) {
   const [slash, setSlash] = useState<SlashState | null>(null);
   const [picking, setPicking] = useState(false);
   const [due, setDue] = useState<DueState | null>(null);
-  useEffect(() => {
-    if (readOnly) return;
-    dueHooks.open = (anchor, value, set, task) => setDue({ anchor, due: value, set, noteId, task });
-    return () => {
-      dueHooks.open = null;
-    };
-  }, [readOnly, noteId]);
+  const openDue = useRef<typeof dueHooks.open>(null);
+  openDue.current = readOnly ? null : (anchor, value, set, task) => setDue({ anchor, due: value, set, noteId, task });
   const [slashIndex, setSlashIndex] = useState(0);
   const slashLive = useRef({ state: slash, index: slashIndex });
   slashLive.current = { state: slash, index: slashIndex };
@@ -1211,24 +1207,42 @@ export function NoteEditor({ note, readOnly, editorRef }: Props) {
 
   const editorInstance = useRef<Editor | null>(null);
   editorInstance.current = editor;
+  const onTransactionRef = useRef(onTransaction);
+  onTransactionRef.current = onTransaction;
   if (editorRef) editorRef.current = editor;
 
   useEffect(() => {
     if (!editor || readOnly) return;
-    current = editor;
-    const changed = () => editorHooks.onChange?.(editor);
+    // Two notes can be open side by side: the one last touched gets the shared hooks.
+    const activate = () => {
+      current = editor;
+      dueHooks.open = (...a) => openDue.current?.(...a);
+    };
+    activate();
+    const changed = () => {
+      onTransactionRef.current?.();
+      if (current === editor) editorHooks.onChange?.(editor);
+    };
     editor.on('transaction', changed);
+    editor.on('focus', activate);
+    const dom = editor.view.dom;
+    dom.addEventListener('pointerdown', activate, true);
     changed();
     return () => {
       editor.off('transaction', changed);
-      if (current === editor) current = null;
+      editor.off('focus', activate);
+      dom.removeEventListener('pointerdown', activate, true);
+      if (current === editor) {
+        current = null;
+        dueHooks.open = null;
+      }
     };
   }, [editor, readOnly]);
 
   // Save pending edits when the note closes, and let other actions request a save.
   useEffect(() => {
     const save = () => flush.current();
-    registerFlusher(save);
+    const unregister = registerFlusher(save);
     const onPageHide = () => {
       if (pending.current && !locked.current) journalEdit(noteId, { content: pending.current });
       save();
@@ -1240,7 +1254,7 @@ export function NoteEditor({ note, readOnly, editorRef }: Props) {
     document.addEventListener('visibilitychange', onHide);
     return () => {
       save();
-      registerFlusher(null);
+      unregister();
       window.removeEventListener('pagehide', onPageHide);
       document.removeEventListener('visibilitychange', onHide);
     };

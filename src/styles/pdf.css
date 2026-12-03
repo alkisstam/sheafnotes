@@ -66,5 +66,5 @@
 
 /* In a split, the note's margins give way to the document. */
 @container (min-width: 820px) {
-  .editor-split:has(.pdf-pane) .doc { padding-inline: 26px; }
+  .editor-split:has(.pdf-pane) .doc, .editor-split:has(.side-pane) .doc { padding-inline: 26px; }
 }
