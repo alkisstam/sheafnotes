@@ -2,7 +2,7 @@ import '@fontsource-variable/commissioner/wght.css';
 import '@fontsource-variable/literata/wght.css';
 import '@fontsource-variable/literata/wght-italic.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
-import './styles/tokens.css';
+import './styles/tokens.android.css';
 import './styles/app.css';
 import './styles/editor.css';
 import './styles/pdf.css';

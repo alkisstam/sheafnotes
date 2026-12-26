@@ -9,33 +9,33 @@
 .pdf-viewer { display: flex; flex-direction: column; height: 100%; }
 .pdf-viewer:focus { outline: none; }
 .pdf-bar {
-  flex: none; height: 52px; padding: 0 8px;
+  flex: none; height: 52px; padding: 0 var(--space-4);
   display: flex; align-items: center; gap: 3px;
   background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
-.pdf-name { flex: 1; min-width: 40px; padding: 0 5px; font-weight: 500; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pdf-pages { display: inline-flex; align-items: center; gap: 4px; font: 400 11px var(--font-mono); color: var(--ink-3); white-space: nowrap; }
-.pdf-pages input { width: 32px; height: 24px; text-align: center; font: inherit; color: var(--ink); background: var(--hover); border: 0; border-radius: 5px; }
-.pdf-zoom { display: inline-flex; align-items: center; margin: 0 2px; }
-.pdf-zoom-val { width: 42px; height: 24px; font: 400 11px var(--font-mono); color: var(--ink-2); border-radius: 5px; }
+.pdf-name { flex: 1; min-width: 40px; padding: 0 5px; font-weight: 500; font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdf-pages { display: inline-flex; align-items: center; gap: var(--space-2); font: 400 11px var(--font-mono); color: var(--ink-3); white-space: nowrap; }
+.pdf-pages input { width: 32px; height: 24px; text-align: center; font: inherit; color: var(--ink); background: var(--hover); border: 0; border-radius: var(--radius-sm); }
+.pdf-zoom { display: inline-flex; align-items: center; margin: 0 var(--space-1); }
+.pdf-zoom-val { width: 42px; height: 24px; font: 400 11px var(--font-mono); color: var(--ink-2); border-radius: var(--radius-sm); }
 .pdf-zoom-val:hover { background: var(--hover); }
 .pdf-search {
-  flex: none; height: 38px; padding: 0 8px 0 13px;
+  flex: none; height: 38px; padding: 0 var(--space-4) 0 13px;
   display: flex; align-items: center; gap: 7px;
   background: var(--paper); border-bottom: 1px solid var(--line); color: var(--ink-3);
 }
 .pdf-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); }
 .pdf-search input:focus-visible { outline: none; }
 .pdf-search-count { font: 400 11px var(--font-mono); white-space: nowrap; }
-.pdf-scroll { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px; touch-action: pan-x pan-y; }
-.pdf-page { position: relative; margin: 0 auto 14px; background: #fff; box-shadow: 0 1px 2px rgb(30 20 5 / 0.14), 0 6px 22px -8px rgb(30 20 5 / 0.3); }
+.pdf-scroll { flex: 1; min-height: 0; overflow: auto; padding: var(--space-7) 20px; touch-action: pan-x pan-y; }
+.pdf-page { position: relative; margin: 0 auto 14px; background: var(--pdf-page); box-shadow: var(--pdf-shadow); }
 .pdf-page canvas { display: block; position: absolute; inset: 0; }
 .pdf-scroll[data-dim='true'] .pdf-page canvas { filter: invert(0.9) hue-rotate(180deg); }
-.pdf-scroll[data-dim='true'] .pdf-page { background: #1a1a1a; }
+.pdf-scroll[data-dim='true'] .pdf-page { background: var(--pdf-page-dim); }
 .pdf-loading { display: grid; place-items: center; height: 100%; color: var(--ink-3); }
-.pdf-password input { width: 220px; height: 34px; padding: 0 10px; margin-top: 5px; background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius); }
-.pdf-password p { color: var(--accent); }
+.pdf-password input { width: 220px; height: 34px; padding: 0 var(--space-5); margin-top: 5px; background: var(--paper); border: 1px solid var(--line-control); border-radius: var(--radius); }
+.pdf-password p { color: var(--danger); }
 
 /* pdf.js text layer: invisible text over the canvas, for selection and search. */
 .textLayer {
@@ -60,9 +60,9 @@
   transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
 }
 .textLayer .markedContent { display: contents; }
-.textLayer span::selection { background: rgb(60 110 220 / 0.35); color: transparent; }
-::highlight(pdf-match) { background-color: rgb(245 190 40 / 0.45); color: transparent; }
-::highlight(pdf-match-current) { background-color: rgb(235 90 30 / 0.55); color: transparent; }
+.textLayer span::selection { background: var(--pdf-select); color: transparent; }
+::highlight(pdf-match) { background-color: var(--pdf-match); color: transparent; }
+::highlight(pdf-match-current) { background-color: var(--pdf-match-current); color: transparent; }
 
 /* In a split, the note's margins give way to the document. */
 @container (min-width: 820px) {

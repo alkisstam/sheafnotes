@@ -21,8 +21,8 @@ export default defineConfig(({ mode }) => ({
         display: 'standalone',
         display_override: ['window-controls-overlay', 'standalone'],
         orientation: 'any',
-        background_color: '#f5f2eb',
-        theme_color: '#f5f2eb',
+        background_color: '#eef3fc',
+        theme_color: '#eef3fc',
         categories: ['productivity'],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },

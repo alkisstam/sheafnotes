@@ -54,8 +54,6 @@ async function openShared() {
   await createNote({ type: 'all' }, { title: String(form.get('title') ?? ''), content });
 }
 
-const THEME_COLORS = { light: '#f5f2eb', dark: '#191816' };
-
 function useTheme() {
   const pref = useStore((s) => s.theme);
   useEffect(() => {
@@ -63,7 +61,7 @@ function useTheme() {
     const apply = () => {
       const mode = pref === 'system' ? (mq.matches ? 'dark' : 'light') : pref;
       document.documentElement.dataset.theme = mode;
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[mode]);
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim());
     };
     apply();
     mq.addEventListener('change', apply);
