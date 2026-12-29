@@ -248,7 +248,7 @@ fun ReminderCard(
                 )
                 Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (r.allDay) dueLabel(r.at.toLocalDate().toString()) else atLabel(r.at),
+                        (if (late) "Overdue · " else "") + if (r.allDay) dueLabel(r.at.toLocalDate().toString()) else atLabel(r.at),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )

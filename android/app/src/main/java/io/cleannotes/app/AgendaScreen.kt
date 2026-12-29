@@ -1,5 +1,7 @@
 package io.cleannotes.app
 
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.sp
@@ -169,24 +171,39 @@ fun Agenda(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().heightIn(min = 36.dp)) {
+        // A full day scrolls here rather than push the hours off the screen.
+        Row(Modifier.fillMaxWidth().heightIn(min = 36.dp, max = 180.dp).verticalScroll(rememberScrollState())) {
             Text("All day", Modifier.width(gutter).padding(top = 10.dp, end = 6.dp), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, textAlign = TextAlign.End)
             days.forEach { d ->
-                Column(Modifier.weight(1f).heightIn(min = 36.dp).clickable(onClickLabel = "Add") { add = Add(d, null, null) }
-                    .semantics { contentDescription = "All day, ${longDate(d)}" }.padding(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    allDay[d].orEmpty().forEach { t ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(c.secondaryContainer).clickable { onEditTask(t.noteId, t.id) }.padding(4.dp, 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Tick(t.done, if (t.done) "Mark ${t.text} not done" else "Mark ${t.text} done", c.onSecondaryContainer) {
-                                app.scope.launch { app.setTaskAttrs(t.noteId, t.id, mapOf("checked" to !t.done)) }
+                BoxWithConstraints(Modifier.weight(1f)) {
+                    // Phone week columns: the title takes the tick's room and wraps, and the day view shows what doesn't fit.
+                    val narrow = maxWidth < TICK_ROOM
+                    val tasks = allDay[d].orEmpty()
+                    val shown = if (narrow && tasks.size > 2) tasks.take(2) else tasks
+                    Column(Modifier.fillMaxWidth().heightIn(min = 36.dp).clickable(onClickLabel = "Add") { add = Add(d, null, null) }
+                        .semantics { contentDescription = "All day, ${longDate(d)}" }.padding(if (narrow) 1.dp else 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        shown.forEach { t ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(c.secondaryContainer).clickable { onEditTask(t.noteId, t.id) },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (!narrow) Tick(t.done, if (t.done) "Mark ${t.text} not done" else "Mark ${t.text} done", c.onSecondaryContainer, Modifier.height(48.dp), Alignment.Center) {
+                                    app.scope.launch { app.setTaskAttrs(t.noteId, t.id, mapOf("checked" to !t.done)) }
+                                }
+                                Text(
+                                    t.text, if (narrow) Modifier.padding(3.dp) else Modifier.padding(end = 8.dp), maxLines = if (narrow) 3 else 1, overflow = TextOverflow.Ellipsis,
+                                    style = if (narrow) MaterialTheme.typography.labelSmall.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph) else MaterialTheme.typography.labelMedium,
+                                    color = c.onSecondaryContainer, textDecoration = if (t.done) TextDecoration.LineThrough else null,
+                                )
                             }
-                            Text(
-                                t.text, Modifier.padding(start = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium,
-                                color = c.onSecondaryContainer, textDecoration = if (t.done) TextDecoration.LineThrough else null,
-                            )
                         }
+                        val more = tasks.size - shown.size
+                        if (more > 0) Text(
+                            "+$more",
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable(onClickLabel = "Show day") { day = d; app.todayView = "day" }
+                                .semantics { contentDescription = "$more more" }.padding(vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium, color = c.primary, textAlign = TextAlign.Center,
+                        )
                     }
                 }
             }
@@ -300,12 +317,16 @@ fun Agenda(
 /** A new item from the calendar: its day, start minute (null for all day) and length (null for the default). */
 private data class Add(val day: String, val start: Int?, val minutes: Int?)
 
-/** A small round tick for the agenda's tight rows. */
+/** Narrower than this, an item has no tick: its 48dp touch area would leave no room for the title. */
+private val TICK_ROOM = 112.dp
+
+/** A small round tick for the agenda's tight rows, in a touch area 48dp wide and as tall as [modifier] makes it. */
 @Composable
-private fun Tick(on: Boolean, label: String, color: Color, onClick: () -> Unit) = Box(
-    Modifier.size(16.dp).clip(CircleShape).border(1.5.dp, color, CircleShape).background(if (on) color else Color.Transparent)
-        .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
-)
+private fun Tick(on: Boolean, label: String, color: Color, modifier: Modifier, align: Alignment, onClick: () -> Unit) = Box(
+    modifier.width(48.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label }, contentAlignment = align,
+) {
+    Box(Modifier.padding(vertical = 3.dp).size(18.dp).clip(CircleShape).border(1.5.dp, color, CircleShape).background(if (on) color else Color.Transparent))
+}
 
 /**
  * One timed item. Long-press picks it: an outline with a handle on its top and bottom edges to change its start or end.
@@ -345,8 +366,9 @@ private fun Block(
     val start = start()
     val length = length()
     val laneW = colW / lane.lanes
-    // Phone week columns: no room for the tick or the times, and titles keep to one line rather than break mid-word.
+    // Phone week columns: no room for the times, and titles keep to one line rather than break mid-word.
     val narrow = laneW < 64.dp
+    val ticks = laneW >= TICK_ROOM
     val tall = length > 30 && !narrow
     val fill = color ?: c.primaryContainer
     val ink = if (color != null) c.onSurface else c.onPrimaryContainer
@@ -385,9 +407,12 @@ private fun Block(
             border = if (picked) BorderStroke(2.dp, c.primary) else null,
             shadowElevation = if (held) 6.dp else 0.dp,
         ) {
-            Row(Modifier.padding(4.dp, 3.dp), verticalAlignment = Alignment.Top) {
-                if (!narrow) Tick(r.done, if (r.done) "Mark ${r.title} not done" else "Mark ${r.title} done", ink) { app.scope.launch { tick(app, r) } }
-                Column(Modifier.padding(start = if (narrow) 0.dp else 4.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                if (ticks) Tick(r.done, if (r.done) "Mark ${r.title} not done" else "Mark ${r.title} done", ink, Modifier.heightIn(max = 48.dp).fillMaxHeight(), Alignment.TopCenter) {
+                    // As for the block itself, letting go after a long-press is not a tap.
+                    if (!held) app.scope.launch { tick(app, r) }
+                }
+                Column(Modifier.padding(start = if (ticks) 0.dp else 4.dp, top = 3.dp, end = 4.dp, bottom = 3.dp)) {
                     Text(
                         r.title, maxLines = if (tall) 2 else 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold, color = ink, textDecoration = if (r.done) TextDecoration.LineThrough else null,
