@@ -289,7 +289,7 @@ export function Agenda({ notes }: { notes: Note[] }) {
                     <input type="checkbox" checked={t.done} aria-label={`Mark "${t.text}" ${t.done ? 'not done' : 'done'}`} onChange={() => void setTaskAttrs(t.noteId, t.id, { checked: !t.done })} />
                     <span className="task-box" />
                   </label>
-                  <button type="button" onClick={() => store.getState().editReminder({ task: { noteId: t.noteId, taskId: t.id } })}>{t.text || 'Untitled'}</button>
+                  <button type="button" title={t.text} onClick={() => store.getState().editReminder({ task: { noteId: t.noteId, taskId: t.id } })}><span>{t.text || 'Untitled'}</span></button>
                 </div>
               ))}
             </div>

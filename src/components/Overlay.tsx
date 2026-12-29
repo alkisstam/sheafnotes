@@ -1,5 +1,5 @@
 import { MoreHorizontal } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
 export interface MenuItem {
@@ -8,6 +8,8 @@ export interface MenuItem {
   danger?: boolean;
   checked?: boolean;
   disabled?: boolean;
+  /** Starts a new group, with a line above it unless it comes first. */
+  group?: boolean;
   run: () => void;
 }
 
@@ -135,24 +137,26 @@ export function MenuPopup({ items, tools, rect, anchor, keepFocus, onClose }: { 
             ))}
           </div>
         )}
-        {items.map((item) => (
-          <button
-            key={item.label}
-            type="button"
-            role="menuitem"
-            data-danger={item.danger}
-            data-checked={item.checked}
-            disabled={item.disabled}
-            onMouseDown={keepFocus ? (e) => e.preventDefault() : undefined}
-            onClick={(e) => {
-              e.stopPropagation();
-              closeAndRefocus();
-              item.run();
-            }}
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </button>
+        {items.map((item, i) => (
+          <Fragment key={item.label}>
+            {item.group && i > 0 && <hr />}
+            <button
+              type="button"
+              role="menuitem"
+              data-danger={item.danger}
+              data-checked={item.checked}
+              disabled={item.disabled}
+              onMouseDown={keepFocus ? (e) => e.preventDefault() : undefined}
+              onClick={(e) => {
+                e.stopPropagation();
+                closeAndRefocus();
+                item.run();
+              }}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          </Fragment>
         ))}
       </div>,
       document.body,
