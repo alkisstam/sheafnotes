@@ -31,6 +31,8 @@ interface Payload {
   dark: boolean;
   /** The phone's own fonts instead of the web fonts, from the app's Settings. */
   deviceFonts?: boolean;
+  /** CSS variables from the phone's wallpaper, when the app's Settings ask for them. */
+  colors?: Record<string, string> | null;
   /** A PDF to show as the note opens, from the app's PDFs list or a search hit. */
   pdf?: PdfTarget | null;
   /** For the breadcrumb, since this page only holds the open note. */
@@ -114,6 +116,7 @@ writeListeners.add(() => {
 
 let titleTimer: number | undefined;
 let pendingTitle: string | null = null;
+let wallpaperVars: string[] = [];
 const flushTitle = () => {
   clearTimeout(titleTimer);
   if (pendingTitle === null) return;
@@ -333,7 +336,7 @@ w.cnClosePdf = () => store.getState().setPdf(null);
 w.cnAck = () => acks.shift()?.();
 
 // Called by the app on open and whenever its copy changes. The page's own database is only a cache for this note.
-w.cnLoad = async ({ note, images, files, dark, deviceFonts, pdf, path, remindAt, secret }) => {
+w.cnLoad = async ({ note, images, files, dark, deviceFonts, colors, pdf, path, remindAt, secret }) => {
   // A locked note arrives decrypted; keep it out of the plaintext journal.
   setJournalOff(Boolean(secret));
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -342,6 +345,9 @@ w.cnLoad = async ({ note, images, files, dark, deviceFonts, pdf, path, remindAt,
     if (deviceFonts) document.documentElement.style.setProperty(name, value);
     else document.documentElement.style.removeProperty(name);
   }
+  wallpaperVars.forEach((name) => document.documentElement.style.removeProperty(name));
+  wallpaperVars = Object.keys(colors ?? {});
+  for (const name of wallpaperVars) document.documentElement.style.setProperty(name, colors![name]);
   const opening = note.id !== noteId;
   if (opening) {
     noteId = note.id;

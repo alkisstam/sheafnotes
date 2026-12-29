@@ -1,5 +1,6 @@
 package io.cleannotes.app
 
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.core.content.edit
 import android.app.Application
@@ -15,6 +16,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onEach
+
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -49,6 +53,8 @@ class App : Application() {
     }
     /** Outlives screens, so a save started as a note closes still finishes. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** Notes outside the Trash, with their facts already parsed off the main thread. One flow, as each call to the DAO starts a new query. */
+    val notes by lazy { db.dao().liveNotes().onEach { rows -> rows.forEach { it.facts } }.flowOn(Dispatchers.Default) }
     private val inbox = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
     init {
@@ -70,7 +76,7 @@ class App : Application() {
         // Also schedules it for installs paired before background sync existed.
         if (sync.paired.value) SyncWorker.schedule(this)
         // Every change to the notes (edits, sync, ticks, trash) re-picks the next reminder.
-        scope.launch { db.dao().liveNotes().debounce(1000).collect { Reminders.schedule(this@App, it); updateWidgets(this@App); purgeDone(it) } }
+        scope.launch { notes.debounce(1000).collect { Reminders.schedule(this@App, it); updateWidgets(this@App); purgeDone(it) } }
         scope.launch { seedIfEmpty() }
         scope.launch { migrateReminders() }
         // Images and PDFs added and then removed, or picked for a reminder that was cancelled.
@@ -317,6 +323,9 @@ class App : Application() {
         }
         sync.schedule()
     }
+
+    /** Notes the user just moved to the Trash, for the list to offer Undo. */
+    val trashed = MutableSharedFlow<List<String>>(extraBufferCapacity = 1)
 
     suspend fun trashNote(id: String) = updateNote(id) { n, now -> n.put("trashedAt", now) }
 

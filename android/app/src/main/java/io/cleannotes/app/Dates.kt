@@ -1,5 +1,6 @@
 package io.cleannotes.app
 
+import java.time.LocalTime
 import android.text.format.DateFormat
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -45,3 +46,8 @@ fun monthGrid(year: Int, month: Int, weekStart: Int): List<String> {
     val cells = (offset + first.lengthOfMonth() + 6) / 7 * 7
     return List(cells) { first.plusDays((it - offset).toLong()).toString() }
 }
+
+fun timeText(t: LocalTime): String = t.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+
+/** A to-do's stored "HH:mm" as the phone's language writes it. */
+fun timeText(time: String): String = runCatching { timeText(LocalTime.parse(time)) }.getOrDefault(time)

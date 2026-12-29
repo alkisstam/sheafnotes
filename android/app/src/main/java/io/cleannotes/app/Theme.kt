@@ -1,8 +1,7 @@
 package io.cleannotes.app
 
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.ColorScheme
 
-import androidx.compose.material.icons.Icons
 
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -40,6 +39,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import org.json.JSONObject
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
@@ -223,6 +224,26 @@ fun noteColor(id: String?, dark: Boolean): Color? {
     return Color.hsl(hue.h, s, if (dark) palette.darkL else palette.lightL)
 }
 
+/** On a note color, secondary text, borders and accents take the ink, as only that stays readable on all of them. */
+@Composable
+fun OnNoteColor(colored: Boolean, content: @Composable () -> Unit) {
+    if (!colored) return content()
+    val c = MaterialTheme.colorScheme
+    MaterialTheme(c.copy(onSurfaceVariant = c.onSurface, outline = c.onSurface, primary = c.onSurface, onPrimary = c.surface, error = c.onErrorContainer), content = content)
+}
+
+/** The wallpaper's colors as the note page's CSS variables; see tokens.android.css. */
+fun editorColors(c: ColorScheme): JSONObject {
+    val css = { color: Color -> "#%06x".format(color.toArgb() and 0xFFFFFF) }
+    val share = { color: Color, percent: Int -> "color-mix(in srgb, ${css(color)} $percent%, transparent)" }
+    return JSONObject()
+        .put("--rail", css(c.surfaceContainerLow)).put("--list", css(c.background)).put("--paper", css(c.surfaceContainer)).put("--raised", css(c.surfaceContainerHigh))
+        .put("--ink", css(c.onSurface)).put("--ink-2", css(c.onSurfaceVariant)).put("--ink-3", css(c.onSurfaceVariant))
+        .put("--accent", css(c.primary)).put("--accent-ink", css(c.onPrimary)).put("--accent-soft", share(c.primary, 12))
+        .put("--line", share(c.onSurface, 11)).put("--line-strong", share(c.onSurface, 22)).put("--line-control", css(c.outline))
+        .put("--hover", share(c.onSurface, 6)).put("--active", share(c.onSurface, 10)).put("--code-bg", share(c.onSurface, 7))
+        .put("--mark", css(c.tertiaryContainer)).put("--mark-ink", css(c.onTertiaryContainer)).put("--glow", "transparent")
+}
 
 /** Every menu in the app: large rounded corners and roomy rows. */
 @Composable
@@ -238,7 +259,7 @@ fun MenuItem(text: String, onClick: () -> Unit, icon: Int? = null, checked: Bool
     onClick = onClick,
     modifier = Modifier.heightIn(min = 52.dp),
     leadingIcon = icon?.let { { Icon(painterResource(it), null, Modifier.size(20.dp)) } },
-    trailingIcon = if (checked) { { Icon(Icons.Default.Check, "Selected", Modifier.size(20.dp)) } } else null,
+    trailingIcon = if (checked) { { Icon(painterResource(R.drawable.ic_check), "Selected", Modifier.size(20.dp)) } } else null,
     contentPadding = PaddingValues(horizontal = 24.dp),
 )
 

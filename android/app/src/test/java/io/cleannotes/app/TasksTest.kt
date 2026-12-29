@@ -208,4 +208,23 @@ class TasksTest {
         val note = reminderItems(listOf(row("note"))).single { it.taskId == null }
         assertEquals(emptyList<TaskRef>() to emptyList<String>(), note.todos to note.images)
     }
+
+    @Test fun factsFollowTheNotesLatestVersion() {
+        fun row(color: String) = noteRow(JSONObject().put("id", "facts").put("title", "").put("updatedAt", 1).put("content", JSONObject().put("type", "doc")).put("color", color))
+        assertEquals("red", row("red").facts.color)
+        assertEquals("blue", row("blue").facts.color)
+    }
+
+    @Test fun aStoredTimeReadsInThePhonesLanguage() {
+        val before = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.GERMANY)
+            assertEquals("14:30", timeText("14:30"))
+            java.util.Locale.setDefault(java.util.Locale.US)
+            assertEquals("2:30 PM", timeText("14:30").replace('\u202f', ' '))
+            assertEquals("soon", timeText("soon"))
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
+    }
 }

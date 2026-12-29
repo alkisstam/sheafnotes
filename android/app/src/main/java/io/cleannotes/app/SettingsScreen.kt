@@ -1,5 +1,7 @@
 package io.cleannotes.app
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.heightIn
 import android.os.Build
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ToggleButton
@@ -19,8 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -122,7 +122,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
     Scaffold(topBar = {
         TopAppBar(
             title = { Text("Settings") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_left), "Back") } },
         )
     }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -134,7 +134,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
                 Segments(listOf("Web fonts", "Phone fonts"), if (webFonts) 0 else 1) { app.setWebFonts(it == 0) }
                 // Wallpaper colours exist from Android 12.
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    Text("Colours", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
+                    Text("Colors", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
                     Segments(listOf("Sheaf", "Wallpaper"), if (wallpaper) 1 else 0) { app.setWallpaperColors(it == 1) }
                 }
             }
@@ -284,7 +284,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun Choice(label: String, selected: Boolean, onSelect: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onSelect).padding(vertical = 2.dp),
+        Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onSelect).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected, onClick = null)

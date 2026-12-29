@@ -32,7 +32,7 @@ import { FONT_SIZES, PREVIEW, styleTargets, TableStyle, TableStyleSheet, type St
 import { dueHooks, TaskItemDue } from './TaskItemDue';
 import { Calendar } from '../components/Calendar';
 import { db } from '../lib/db';
-import { dateKey } from '../lib/dates';
+import { clockLabel, dateKey } from '../lib/dates';
 
 const CELL_MIN_WIDTH = 80;
 
@@ -283,7 +283,7 @@ function DuePopover({ state, onClose }: { state: DueState; onClose: () => void }
             store.getState().editReminder({ task: { noteId: state.noteId, taskId: state.task.id } });
           }}
         >
-          <Bell size={12} /> {state.task.remind ? `Reminder at ${state.task.remind}` : 'Add reminder'}
+          <Bell size={12} /> {state.task.remind ? `Reminder at ${clockLabel(state.task.remind)}` : 'Add reminder'}
         </button>
         {state.due && <button type="button" className="link-btn" onClick={() => pick(null)}>Clear date</button>}
       </div>

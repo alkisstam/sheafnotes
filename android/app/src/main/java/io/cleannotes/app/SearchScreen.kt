@@ -12,8 +12,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -22,6 +25,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /** A note or PDF that matches, as built by the search in ListColumn.tsx. */
@@ -42,11 +48,11 @@ fun searchHits(notes: List<NoteRow>, files: List<JSONObject>, query: String): Li
     }
     val pdfs = files.mapNotNull { f ->
         val id = f.optString("id")
-        val owner = notes.firstOrNull { it.raw.contains(id) }
-        if (has(f.optString("name"))) return@mapNotNull SearchHit(null, f, owner, null, null)
+        val owner = { notes.firstOrNull { it.raw.contains(id) } }
+        if (has(f.optString("name"))) return@mapNotNull SearchHit(null, f, owner(), null, null)
         val texts = f.optJSONArray("pageTexts") ?: return@mapNotNull null
         val page = (0 until texts.length()).firstOrNull { has(texts.optString(it)) } ?: return@mapNotNull null
-        SearchHit(null, f, owner, page + 1, snippet(texts.optString(page), query))
+        SearchHit(null, f, owner(), page + 1, snippet(texts.optString(page), query))
     }
     val byDate = compareByDescending<SearchHit> { it.note?.updatedAt ?: 0 }
     return titled.sortedWith(byDate) + rest.sortedWith(byDate) + pdfs
@@ -54,9 +60,14 @@ fun searchHits(notes: List<NoteRow>, files: List<JSONObject>, query: String): Li
 
 @Composable
 fun SearchBody(app: App, notes: List<NoteRow>, query: String, onOpen: (String) -> Unit, onOpenPdf: (note: String, target: String) -> Unit) {
-    val pdfRows by app.db.dao().livePdfs().collectAsStateWithLifecycle(emptyList())
-    val files = remember(pdfRows) { pdfRows.map { JSONObject(it.raw) } }
-    val hits = remember(notes, files, query) { searchHits(notes, files, query) }
+    val pdfRows by remember { app.db.dao().livePdfs() }.collectAsStateWithLifecycle(emptyList())
+    // Null until the first search is done. Later ones wait for a pause in typing, and the last hits stay up meanwhile.
+    var found by remember { mutableStateOf<List<SearchHit>?>(null) }
+    LaunchedEffect(notes, pdfRows, query) {
+        if (found != null) delay(120)
+        found = withContext(Dispatchers.Default) { searchHits(notes, pdfRows.map { JSONObject(it.raw) }, query) }
+    }
+    val hits = found ?: return
     if (hits.isEmpty()) {
         Text("Nothing matches \"${query.trim()}\"", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         return

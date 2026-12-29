@@ -1,7 +1,5 @@
 package io.cleannotes.app
 
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
@@ -16,8 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -43,13 +39,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Icon
@@ -87,18 +80,17 @@ import kotlinx.coroutines.runBlocking
 @Composable
 /** `pdf` is the web's PdfTarget as JSON text: {fileId, page?, query?}. */
 fun NoteScreen(
-    app: App, id: String, tag: String?, pdf: String?, peekBack: Boolean, onClose: () -> Unit, onOpenTag: (String) -> Unit, onOpenNote: (String) -> Unit, onFollowLink: (String) -> Unit,
+    app: App, id: String, live: List<NoteRow>, tag: String?, pdf: String?, peekBack: Boolean, onClose: () -> Unit, onOpenTag: (String) -> Unit, onOpenNote: (String) -> Unit, onFollowLink: (String) -> Unit,
     onRemindNote: (String) -> Unit, onRemindTask: (noteId: String, taskId: String) -> Unit,
     /** Set when a new note opens beside this one, which then stays. */
     onNewNote: ((String) -> Unit)? = null,
     side: Boolean = false,
 ) {
-    val live by app.db.dao().liveNotes().collectAsStateWithLifecycle(emptyList())
     val allTags = remember(live) { allTagPaths(live.map { it.tagList }) }
     // Read up front so the first frame already has the note's color.
     val first = remember(id) { runBlocking { app.db.dao().note(id).first() } }
-    val note by app.db.dao().note(id).collectAsStateWithLifecycle(first)
-    val notebooks by app.db.dao().liveNotebooks().collectAsStateWithLifecycle(emptyList())
+    val note by remember(id) { app.db.dao().note(id) }.collectAsStateWithLifecycle(first)
+    val notebooks by remember { app.db.dao().liveNotebooks() }.collectAsStateWithLifecycle(emptyList())
     val path = remember(live, notebooks, note?.parentId, note?.notebookId) { note?.let { notePath(it, live, notebooks).toString() } }
     val view = remember(id) { NoteViewState() }
     val unlocked by app.lock.unlocked.collectAsStateWithLifecycle()
@@ -111,7 +103,7 @@ fun NoteScreen(
     val viewing = view.pdfOpen || view.imageOpen
     val context = LocalContext.current
     val dark = LocalDark.current
-    val bg = remember(note?.raw, dark) { note?.let { noteColor(JSONObject(it.raw).optString("color"), dark) } }
+    val bg = remember(note?.raw, dark) { note?.let { noteColor(it.facts.color, dark) } }
     view.onOpenNote = { target ->
         if (live.any { it.id == target }) view.flush { onFollowLink(target) }
         else Toast.makeText(context, "That note was deleted", Toast.LENGTH_SHORT).show()
@@ -141,7 +133,7 @@ fun NoteScreen(
             topBar = {
                 // The PDF viewer has its own toolbar, and an image fills the screen; back still closes them.
                 if (!viewing) TopAppBar(
-                    colors = if (bg != null) TopAppBarDefaults.topAppBarColors(containerColor = bg) else TopAppBarDefaults.topAppBarColors(),
+                    colors = if (bg != null) TopAppBarDefaults.topAppBarColors(containerColor = bg, actionIconContentColor = MaterialTheme.colorScheme.onSurface) else TopAppBarDefaults.topAppBarColors(),
                     title = {
                         // Daily notes step to the day before or after, creating it if needed, as on the web.
                         val date = note?.date?.takeIf { note?.kind == "daily" }
@@ -150,16 +142,16 @@ fun NoteScreen(
                                 view.flush { app.scope.launch { app.dailyNote(addDays(date, days)).let { withContext(Dispatchers.Main) { onOpenNote(it) } } } }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { go(-1) }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous day") }
-                                IconButton(onClick = { go(1) }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next day") }
+                                IconButton(onClick = { go(-1) }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_left), "Previous day") }
+                                IconButton(onClick = { go(1) }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_right), "Next day") }
                             }
                         }
                     },
-                    navigationIcon = { IconButton(onClick = back, shapes = IconButtonDefaults.shapes()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                    navigationIcon = { IconButton(onClick = back, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_left), "Back") } },
                     actions = {
                         IconButton(onClick = view::undo, enabled = view.canUndo, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_undo), "Undo", Modifier.size(22.dp)) }
                         IconButton(onClick = view::redo, enabled = view.canRedo, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_redo), "Redo", Modifier.size(22.dp)) }
-                        IconButton(onClick = { menu = true }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Default.MoreVert, "More") }
+                        IconButton(onClick = { menu = true }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_ellipsis_vertical), "More") }
                         note?.let { n -> NoteMenu(app, n, live, menu, { menu = false }, view::flush, onClose, onRemindNote, onLinkNote = view::startLink, onExport = view::export, onShare = { f -> view.flush { shareNotes(app, context, listOf(id), f) } }) }
                     },
                 )
@@ -169,7 +161,7 @@ fun NoteScreen(
                 Column(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize().imePadding()) {
                     val openable = remember(n.raw, unlocked) { app.lock.isOpenable(n) }
                     if (!openable) LockedPanel(app, Modifier.weight(1f))
-                    else NoteView(app, n, view, pdf, path, remember(live, id) { linkedReminder(live, id)?.let { noteRemindAt(JSONObject(it.raw)) } }, Modifier.weight(1f).fillMaxWidth(), side)
+                    else NoteView(app, n, view, pdf, path, remember(live, id) { linkedReminder(live, id)?.facts?.remindAt?.toString() }, Modifier.weight(1f).fillMaxWidth(), side)
                 }
             }
         }
@@ -214,7 +206,7 @@ fun NoteMenu(
     var sharing by remember { mutableStateOf(false) }
     // A lock action waiting on the password dialog.
     var unlocking by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
-    val notebooks by app.db.dao().liveNotebooks().collectAsStateWithLifecycle(emptyList())
+    val notebooks by remember { app.db.dao().liveNotebooks() }.collectAsStateWithLifecycle(emptyList())
     val act = { block: suspend () -> Unit -> onDismiss(); before { app.scope.launch { block() } } }
     val items: @Composable () -> Unit = {
         if (onSelect != null) MenuItem("Select", { onDismiss(); onSelect() }, R.drawable.ic_square_check)
@@ -256,7 +248,7 @@ fun NoteMenu(
         }
         MenuItem("Move to Trash", {
             onDismiss()
-            before { app.scope.launch { app.trashNote(id) }; onTrashed() }
+            before { app.scope.launch { app.trashNote(id); app.trashed.emit(listOf(id)) }; onTrashed() }
         }, R.drawable.ic_trash)
     }
     // A long press in the list opens it in the middle of the screen; the note page's ⋮ drops it from the corner.
@@ -273,7 +265,7 @@ fun NoteMenu(
             if (ok) app.scope.launch { job() }
         }
     }
-    if (coloring) ColorPicker(JSONObject(note.raw).optString("color"), { color ->
+    if (coloring) ColorPicker(note.facts.color, { color ->
         before { app.scope.launch { app.updateNote(id) { j, _ -> j.put("color", color ?: JSONObject.NULL) } } }
     }) { coloring = false }
     if (exporting && onExport != null) FormatDialog("Export note", { exporting = false; onExport(it) }) { exporting = false }
@@ -400,7 +392,7 @@ fun NotePicker(title: String, notes: List<NoteRow>, onPick: (NoteRow) -> Unit, o
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f))
                 IconButton(onClick = { searching = !searching; query = "" }) {
-                    Icon(if (searching) Icons.Default.Close else Icons.Default.Search, if (searching) "Close search" else "Search notes")
+                    Icon(painterResource(if (searching) R.drawable.ic_x else R.drawable.ic_search), if (searching) "Close search" else "Search notes")
                 }
             }
         },

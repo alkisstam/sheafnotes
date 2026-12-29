@@ -80,7 +80,6 @@ import androidx.glance.text.Text as GText
 import androidx.glance.text.TextStyle
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -143,15 +142,19 @@ private fun Card(onClick: Action, color: String?, content: @Composable () -> Uni
 
 private fun liveNotes(notes: List<NoteRow>) = notes.filter { it.trashedAt == null && it.archivedAt == null }
 
-private fun color(row: NoteRow) = JSONObject(row.raw).optString("color").ifEmpty { null }
+/** Secondary text on a card; on a note color only the ink stays readable. */
+@Composable
+private fun faint(color: String?) = if (noteColor(color, false) != null) GlanceTheme.colors.onSurface else GlanceTheme.colors.onSurfaceVariant
+
+private fun color(row: NoteRow) = row.facts.color.ifEmpty { null }
 
 class TasksWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as App
         val first = app.db.dao().allNotes()
         provideContent {
-            val notes by app.db.dao().liveNotes().collectAsState(first)
-            val g = groupTasks(liveNotes(notes).flatMap { extractTasks(it.id, it.title, JSONObject(it.raw).getJSONObject("content")) }, dateKey())
+            val notes by app.notes.collectAsState(first)
+            val g = groupTasks(liveNotes(notes).flatMap { it.facts.tasks }, dateKey())
             val rows = listOf("Overdue" to g.overdue, "Today" to g.today, "Upcoming" to g.upcoming, "No date" to g.someday)
                 .filter { it.second.isNotEmpty() }.flatMap { (k, v) -> listOf(k) + v }
             WidgetFrame("Tasks", null, "", null, "No open tasks", rows) { r ->
@@ -188,7 +191,7 @@ class RemindersWidget : GlanceAppWidget() {
         val app = context.applicationContext as App
         val first = app.db.dao().allNotes()
         provideContent {
-            val notes by app.db.dao().liveNotes().collectAsState(first)
+            val notes by app.notes.collectAsState(first)
             val today = LocalDate.now()
             val g = groupReminders(reminderItems(notes), today)
             val rows = (listOf("Today" to g.today) + scheduledSections(g.scheduled, today, WeekFields.of(context.resources.configuration.locales[0]).firstDayOfWeek))
@@ -204,7 +207,7 @@ class RemindersWidget : GlanceAppWidget() {
                         GText(item.title, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium), maxLines = 2)
                         GText(
                             "${dueLabel(item.at.toLocalDate().toString())} ${item.at.toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))}",
-                            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
+                            style = TextStyle(color = faint(colors[item.noteId]), fontSize = 12.sp),
                         )
                     }
                 }
@@ -220,14 +223,14 @@ class NotesWidget : GlanceAppWidget() {
         val app = context.applicationContext as App
         val first = app.db.dao().allNotes()
         provideContent {
-            val notes by app.db.dao().liveNotes().collectAsState(first)
+            val notes by app.notes.collectAsState(first)
             val picked = currentState<Preferences>()[PICKED].orEmpty()
             val rows = liveNotes(notes).filter { it.id in picked }.sortedByDescending { it.updatedAt }
             WidgetFrame("Notes", R.drawable.ic_square_pen, "New note", open(context, WidgetActions.NEW_NOTE), "No notes picked", rows) { r ->
                 val n = r as NoteRow
                 Card(openNote(context, n.id), color(n)) {
                     GText(n.title.ifBlank { "Untitled" }, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium), maxLines = 1)
-                    if (n.text.isNotBlank()) GText(n.text, style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp), maxLines = 3)
+                    if (n.text.isNotBlank()) GText(n.text, style = TextStyle(color = faint(color(n)), fontSize = 12.sp), maxLines = 3)
                 }
             }
         }
@@ -298,7 +301,7 @@ class WidgetPickActivity : ComponentActivity() {
 
     @Composable
     private fun NotePicker(app: App, glanceId: GlanceId, onDone: (Set<String>) -> Unit) {
-        val all by app.db.dao().liveNotes().collectAsState(emptyList())
+        val all by app.notes.collectAsState(emptyList())
         val notes = listFor("all", all.filter { it.trashedAt == null })
         var picked by remember { mutableStateOf<Set<String>?>(null) }
         LaunchedEffect(Unit) { picked = getAppWidgetState(app, PreferencesGlanceStateDefinition, glanceId)[PICKED].orEmpty() }

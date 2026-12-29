@@ -1,5 +1,9 @@
 package io.cleannotes.app
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.ui.draw.drawBehind
@@ -167,7 +171,8 @@ private fun Calendar(today: String, selected: String, withNotes: Set<String>, on
             grid.take(7).forEach { key ->
                 Text(
                     LocalDate.parse(key).dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
-                    Modifier.weight(1f),
+                    // Each day reads out its full date.
+                    Modifier.weight(1f).clearAndSetSemantics {},
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant,
@@ -187,8 +192,9 @@ private fun Calendar(today: String, selected: String, withNotes: Set<String>, on
                         Modifier.weight(1f).aspectRatio(1f).heightIn(max = 44.dp).padding(1.dp)
                             .drawBehind { if (pick.value > 0f) scale(pick.value.coerceIn(0f, 1f)) { drawMorph(DayMorph, pick.value, colors.onSurface) } }
                             .clip(CircleShape)
-                            .clickable { onPick(key) }
-                            .alpha(if (outside && !isPicked) 0.6f else 1f),
+                            .selectable(isPicked) { onPick(key) }
+                            .semantics { contentDescription = (if (isToday) "Today, " else "") + longDate(key) + if (has) ", has a note or reminder" else "" }
+                            .alpha(if (outside && !isPicked) 0.85f else 1f),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(

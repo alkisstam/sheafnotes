@@ -1,5 +1,8 @@
 package io.cleannotes.app
 
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.key
 
 import androidx.compose.animation.core.Animatable
@@ -9,6 +12,7 @@ import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.FloatingActionButtonMenuScope
 import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
 import androidx.compose.material3.ripple
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -41,8 +45,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -51,9 +53,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.ui.graphics.Color
@@ -66,9 +65,8 @@ import androidx.core.content.edit
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
@@ -103,10 +101,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilledTonalIconButton
@@ -174,8 +168,8 @@ fun NoteList(
     /** False while two notes take the room, so the sidebar slides in as on phones. */
     sidebar: Boolean = true,
 ) {
-    val notebooks by app.db.dao().liveNotebooks().collectAsStateWithLifecycle(emptyList())
-    val trashed by app.db.dao().liveTrash().collectAsStateWithLifecycle(emptyList())
+    val notebooks by remember { app.db.dao().liveNotebooks() }.collectAsStateWithLifecycle(emptyList())
+    val trashed by remember { app.db.dao().liveTrash() }.collectAsStateWithLifecycle(emptyList())
     val syncedAt by app.sync.syncedAt.collectAsState()
     val paired by app.sync.paired.collectAsState()
     val scope = rememberCoroutineScope()
@@ -201,9 +195,7 @@ fun NoteList(
     LaunchedEffect(view, app.todayView) { pillShown.value = true }
     val hidePill = rememberHideOnScroll(pillShown)
     var adding by remember { mutableStateOf(false) }
-    // Not a column, so read from each note's JSON once per change to the notes.
-    val created = remember(all) { all.associate { it.id to JSONObject(it.raw).optLong("createdAt") } }
-    val colors = remember(all) { all.associate { it.id to JSONObject(it.raw).optString("color") } }
+    val colors = remember(all) { all.associate { it.id to it.facts.color } }
     val byId = remember(all) { all.associateBy { it.id } }
     val dark = LocalDark.current
     var shutNotes by remember { mutableStateOf(ui.getStringSet("collapsedNotes", emptySet())!!.toSet()) }
@@ -211,9 +203,9 @@ fun NoteList(
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val closeSearch = { searching = false; query = "" }
-    // Parsed once per change to the notes; the drawer shows the open count, the Tasks view the groups.
+    // The drawer shows the open count, the Tasks view the groups.
     val tasks = remember(all) {
-        groupTasks(all.filter { it.archivedAt == null }.flatMap { extractTasks(it.id, it.title, JSONObject(it.raw).getJSONObject("content")) }, dateKey())
+        groupTasks(all.filter { it.archivedAt == null }.flatMap { it.facts.tasks }, dateKey())
     }
     val reminderGroups = remember(all) { groupReminders(reminderItems(all), java.time.LocalDate.now()) }
     var fabOpen by remember { mutableStateOf(false) }
@@ -227,7 +219,7 @@ fun NoteList(
     val notes = if (view == "daily") listed else listed.sortedWith(
         compareByDescending<NoteRow> { it.pinned }.then(
             when (sort) {
-                "created" -> compareByDescending { created[it.id] ?: 0L }
+                "created" -> compareByDescending { it.facts.createdAt }
                 "title" -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title.ifBlank { "Untitled" } }
                 else -> compareByDescending { it.updatedAt }
             },
@@ -373,9 +365,9 @@ fun NoteList(
                             }
                         },
                         navigationIcon = {
-                            if (selecting) IconButton(onClick = { selected = null }) { Icon(Icons.Default.Close, "Leave select mode") }
-                            else if (searching) IconButton(onClick = closeSearch) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Close search") }
-                            else if (!wide) IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, "Notebooks") }
+                            if (selecting) IconButton(onClick = { selected = null }) { Icon(painterResource(R.drawable.ic_x), "Leave select mode") }
+                            else if (searching) IconButton(onClick = closeSearch) { Icon(painterResource(R.drawable.ic_arrow_left), "Close search") }
+                            else if (!wide) IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(painterResource(R.drawable.ic_menu), "Notebooks") }
                         },
                         actions = {
                             if (selecting) {
@@ -384,7 +376,7 @@ fun NoteList(
                                 return@TopAppBar
                             }
                             if (searching) {
-                                if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Clear search") }
+                                if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(painterResource(R.drawable.ic_x), "Clear search") }
                                 return@TopAppBar
                             }
                             val layout = view !in listOf("daily", "tasks", "reminders", "pdfs")
@@ -392,7 +384,7 @@ fun NoteList(
                             // 48dp wide, so with the 48dp touch height each button keeps a full touch target without gaps between them.
                             val wide = Modifier.size(48.dp, 40.dp)
                             Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                            FilledTonalIconButton(onClick = { searching = true }, connectedShapes(0, n), wide) { Icon(Icons.Default.Search, "Search") }
+                            FilledTonalIconButton(onClick = { searching = true }, connectedShapes(0, n), wide) { Icon(painterResource(R.drawable.ic_search), "Search") }
                             // Today has no menu; its + takes the place of the floating button.
                             if (view == "daily") Box {
                                 FilledTonalIconButton(onClick = { adding = true }, connectedShapes(1, n), wide) { Icon(painterResource(R.drawable.ic_plus), "Add", Modifier.size(22.dp)) }
@@ -423,7 +415,7 @@ fun NoteList(
                                 }
                             }
                             if (view != "daily") Box {
-                            FilledTonalIconButton(onClick = { menu = true }, connectedShapes(n - 1, n), wide) { Icon(Icons.Default.MoreVert, "More") }
+                            FilledTonalIconButton(onClick = { menu = true }, connectedShapes(n - 1, n), wide) { Icon(painterResource(R.drawable.ic_ellipsis_vertical), "More") }
                             Menu(menu, { menu = false }) {
                                 if (tag != null) {
                                     MenuItem("Rename tag", { menu = false; renamingTag = true }, R.drawable.ic_pencil)
@@ -525,7 +517,7 @@ fun NoteList(
                                                     pressed = true
                                                 }
                                             }).padding(if (sub) 12.dp else 14.dp).padding(end = if (selecting) 26.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                NoteTitle(note, hasKids, note.id !in shutNotes, { toggle(note.id) }, if (sub) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
+                                                NoteTitle(note, hasKids, note.id !in shutNotes, { toggle(note.id) }, if (sub) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, bg != null)
                                                 Text(
                                                     if (note.isLocked) "Locked" else note.text.take(400).ifBlank { "No content yet" },
                                                     style = if (sub) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
@@ -560,7 +552,7 @@ fun NoteList(
                                     pressed = true
                                 }
                             }).padding(start = 16.dp, top = 12.dp, end = if (selecting) 44.dp else 16.dp, bottom = 12.dp)) {
-                                NoteTitle(note, hasKids, note.id !in shutNotes, { toggle(note.id) }, MaterialTheme.typography.bodyLarge)
+                                NoteTitle(note, hasKids, note.id !in shutNotes, { toggle(note.id) }, MaterialTheme.typography.bodyLarge, bg != null)
                                 Text(
                                     if (note.isLocked) "Locked" else note.text.replace('\n', ' ').take(170).ifBlank { "No content yet" },
                                     style = MaterialTheme.typography.bodyMedium,
@@ -600,15 +592,11 @@ fun NoteList(
                                     }
                                     PillAction("Delete", R.drawable.ic_trash, on) {
                                         val ids = pickedIds
-                                        app.scope.launch { ids.forEach { app.trashNote(it) } }
+                                        app.scope.launch { ids.forEach { app.trashNote(it) }; app.trashed.emit(ids) }
                                         done()
-                                        scope.launch {
-                                            val label = if (ids.size == 1) "Moved to Trash" else "${ids.size} notes moved to Trash"
-                                            if (snackbar.showSnackbar(label, "Undo") == SnackbarResult.ActionPerformed) app.scope.launch { ids.forEach { app.restoreNote(it) } }
-                                        }
                                     }
                                     Box(Modifier.weight(1f)) {
-                                        Row { PillAction("More", null, on) { more = true } }
+                                        Row { PillAction("More", R.drawable.ic_ellipsis_vertical, on) { more = true } }
                                         Menu(more, { more = false }) {
                                             MenuItem("Export", { more = false; bulkFormat = "export" }, R.drawable.ic_download)
                                             if (plain.isNotEmpty()) {
@@ -638,13 +626,15 @@ fun NoteList(
             FabScrim(fabOpen) { fabOpen = false }
             // New notes only where they would show up, as on the web; reminders from there and from Today.
             val notesHere = view == "all" || current != null || tag != null
+            // Both float outside the Scaffold, so they move off a message's Undo themselves.
+            val lift by animateDpAsState(if (snackbar.currentSnackbarData != null) 64.dp else 0.dp, motion.fastSpatialSpec(), label = "snackbarLift")
             if (todayPill && !searching && !remindersSelecting) androidx.compose.animation.AnimatedVisibility(
-                pillShown.value, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
+                pillShown.value, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp).offset { IntOffset(0, -lift.roundToPx()) },
                 enter = androidx.compose.animation.slideInVertically(motion.defaultSpatialSpec()) { it * 2 },
                 exit = androidx.compose.animation.slideOutVertically(motion.defaultSpatialSpec()) { it * 2 },
             ) { TodayPill(app, month = true) }
             if (!searching && !selecting && notesHere) {
-                Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) {
+                Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).offset { IntOffset(0, -lift.roundToPx()) }) {
                     MorphFab(fabOpen, { fabOpen = it }, Modifier.noteBounds(from.value.takeIf { it.endsWith("|fab") }, 16.dp)) {
                         if (notesHere) FabAction("New note", R.drawable.ic_square_pen) { fabOpen = false; onNew(current?.id, tag) }
                         FabAction("Add reminder", R.drawable.ic_bell) { fabOpen = false; from.value = "rem:new|fab"; onNewReminder(null, null) }
@@ -691,7 +681,7 @@ fun NoteList(
     }
     if (bulkColor) {
         val ids = pickedIds
-        val common = picked.map { JSONObject(it.raw).optString("color") }.distinct().singleOrNull().orEmpty()
+        val common = picked.map { it.facts.color }.distinct().singleOrNull().orEmpty()
         ColorPicker(common, { color ->
             app.scope.launch { ids.forEach { id -> app.updateNote(id) { j, _ -> j.put("color", color ?: JSONObject.NULL) } } }
         }) { bulkColor = false; selected = null }
@@ -773,14 +763,14 @@ fun BoxScope.Tick(on: Boolean) {
         contentAlignment = Alignment.Center,
     ) {
         AnimatedVisibility(on, enter = scaleIn(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()), exit = scaleOut(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())) {
-            Icon(Icons.Default.Check, "Selected", Modifier.size(15.dp), tint = c.onPrimary)
+            Icon(painterResource(R.drawable.ic_check), "Selected", Modifier.size(15.dp), tint = c.onPrimary)
         }
     }
 }
 
 /** `icon` null is the three dots. Squeezes its corners while pressed. */
 @Composable
-fun androidx.compose.foundation.layout.RowScope.PillAction(label: String, icon: Int?, enabled: Boolean, onClick: () -> Unit) {
+fun androidx.compose.foundation.layout.RowScope.PillAction(label: String, icon: Int, enabled: Boolean, onClick: () -> Unit) {
     val press = remember { MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
     val corner by animateDpAsState(if (pressed) 10.dp else 20.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "pillCorner")
@@ -789,8 +779,8 @@ fun androidx.compose.foundation.layout.RowScope.PillAction(label: String, icon: 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (icon != null) Icon(painterResource(icon), null, Modifier.size(24.dp)) else Icon(Icons.Default.MoreVert, null, Modifier.size(24.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        Icon(painterResource(icon), null, Modifier.size(24.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = MaterialTheme.typography.labelMedium.fontSize))
     }
 }
 
@@ -806,11 +796,11 @@ private fun railColors(note: NoteRow, depth: Int, byId: Map<String, NoteRow>, co
 }
 
 @Composable
-private fun NoteTitle(note: NoteRow, hasKids: Boolean, open: Boolean, onToggle: () -> Unit, style: TextStyle) =
+private fun NoteTitle(note: NoteRow, hasKids: Boolean, open: Boolean, onToggle: () -> Unit, style: TextStyle, colored: Boolean) = OnNoteColor(colored) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (hasKids) {
             Icon(
-                Icons.Default.KeyboardArrowDown,
+                painterResource(R.drawable.ic_chevron_down),
                 if (open) "Hide sub-notes" else "Show sub-notes",
                 Modifier.size(22.dp).turned(open).clickable(onClick = onToggle),
             )
@@ -819,6 +809,7 @@ private fun NoteTitle(note: NoteRow, hasKids: Boolean, open: Boolean, onToggle: 
         if (note.pinned) Icon(painterResource(R.drawable.ic_pin), "Pinned", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
         if (note.isLocked) Icon(painterResource(R.drawable.ic_lock), "Locked", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
 
 @Composable
 fun NameDialog(title: String, initial: String, confirm: String, onDone: (String?) -> Unit) {
@@ -857,7 +848,7 @@ fun FabScrim(open: Boolean, onClose: () -> Unit) = AnimatedVisibility(open, ente
 fun MorphFab(open: Boolean, onOpen: (Boolean) -> Unit, modifier: Modifier = Modifier, actions: @Composable FloatingActionButtonMenuScope.() -> Unit) =
     FloatingActionButtonMenu(open, button = {
         ToggleFloatingActionButton(open, onOpen, modifier.semantics { stateDescription = if (open) "Expanded" else "Collapsed" }) {
-            Icon(Icons.Default.Add, "Add", Modifier.graphicsLayer { rotationZ = 135f * checkedProgress })
+            Icon(painterResource(R.drawable.ic_plus), "Add", Modifier.graphicsLayer { rotationZ = 135f * checkedProgress }.animateIcon({ checkedProgress }))
         }
     }, content = actions)
 
@@ -871,9 +862,9 @@ private fun ListPartsSample() = Surface {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
             val wide = Modifier.size(48.dp, 40.dp)
-            FilledTonalIconButton(onClick = {}, connectedShapes(0, 3), wide) { Icon(Icons.Default.Search, "Search") }
+            FilledTonalIconButton(onClick = {}, connectedShapes(0, 3), wide) { Icon(painterResource(R.drawable.ic_search), "Search") }
             FilledTonalIconToggleButton(true, {}, connectedToggleShapes(1, 3), wide) { Icon(painterResource(R.drawable.ic_layout_grid), "Grid view", Modifier.size(22.dp)) }
-            FilledTonalIconButton(onClick = {}, connectedShapes(2, 3), wide) { Icon(Icons.Default.MoreVert, "More") }
+            FilledTonalIconButton(onClick = {}, connectedShapes(2, 3), wide) { Icon(painterResource(R.drawable.ic_ellipsis_vertical), "More") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Box(Modifier.size(48.dp)) { Tick(false) }
@@ -882,7 +873,7 @@ private fun ListPartsSample() = Surface {
         Row(Modifier.fillMaxWidth()) {
             PillAction("Move", R.drawable.ic_folder_input, true) {}
             PillAction("Pin", R.drawable.ic_pin, false) {}
-            PillAction("More", null, true) {}
+            PillAction("More", R.drawable.ic_ellipsis_vertical, true) {}
         }
         Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.BottomEnd) {
             MorphFab(true, {}) {

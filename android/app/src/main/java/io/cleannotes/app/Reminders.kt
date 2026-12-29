@@ -20,6 +20,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 
 /** When a task's reminder fires, in epoch millis; null for done tasks and ones without a due date and time. */
 fun remindAt(t: TaskRef, zone: ZoneId = ZoneId.systemDefault()): Long? =
@@ -39,9 +40,31 @@ fun noteDone(note: JSONObject) = !note.isNull("doneAt")
 /** The note a reminder made with Add reminder is attached to, or null. */
 fun noteRef(note: JSONObject): String? = if (note.isNull("noteRef")) null else note.optString("noteRef").ifEmpty { null }
 
+/** What the lists show from inside a note's JSON. */
+class NoteFacts(val raw: String, id: String, title: String) {
+    private val note = JSONObject(raw)
+    private val content = note.optJSONObject("content") ?: JSONObject()
+    val color: String = note.optString("color")
+    val createdAt = note.optLong("createdAt")
+    val tasks = extractTasks(id, title, content)
+    val remindAt = noteRemindAt(note)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
+    val repeat = noteRepeat(note)
+    val favorite = note.optBoolean("favorite")
+    val done = noteDone(note)
+    val ref = noteRef(note)
+    val images = topImages(content)
+    val minutes = note.optInt("minutes").takeIf { it > 0 } ?: 30
+}
+
+private val factsById = ConcurrentHashMap<String, NoteFacts>()
+
+/** Parsed once per version of the note, so a change to one note doesn't parse the whole library again. */
+val NoteRow.facts: NoteFacts
+    get() = factsById[id]?.takeIf { it.raw == raw } ?: NoteFacts(raw, id, title).also { factsById[id] = it }
+
 /** The open reminder attached to [noteId], so a second Add reminder edits it instead of making another. */
 fun linkedReminder(notes: List<NoteRow>, noteId: String): NoteRow? = notes.firstOrNull {
-    it.kind == "reminder" && it.trashedAt == null && it.archivedAt == null && JSONObject(it.raw).let { n -> noteRef(n) == noteId && !noteDone(n) }
+    it.kind == "reminder" && it.trashedAt == null && it.archivedAt == null && it.facts.ref == noteId && !it.facts.done
 }
 
 /**
@@ -112,19 +135,16 @@ fun reminderItems(notes: List<NoteRow>): List<ReminderItem> {
     val live = notes.filter { it.trashedAt == null && it.archivedAt == null }
     val byId = live.associateBy { it.id }
     return live.flatMap { row ->
-        val note = JSONObject(row.raw)
-        val title = row.title.ifBlank { "Untitled" }
-        val content = note.getJSONObject("content")
-        val all = extractTasks(row.id, title, content)
-        val own = noteRemindAt(note)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }?.let {
+        val f = row.facts
+        val own = f.remindAt?.let {
             val mine = row.kind == "reminder"
             ReminderItem(
-                row.id, row.id, null, title, it, noteRepeat(note), note.optBoolean("favorite"), noteDone(note), row.kind, noteRef(note)?.let(byId::get),
-                if (mine) all.filter { t -> taskAt(t) == null } else emptyList(), if (mine) topImages(content) else emptyList(),
-                note.optInt("minutes").takeIf { m -> m > 0 } ?: 30,
+                row.id, row.id, null, row.title.ifBlank { "Untitled" }, it, f.repeat, f.favorite, f.done, row.kind, f.ref?.let(byId::get),
+                if (mine) f.tasks.filter { t -> taskAt(t) == null } else emptyList(), if (mine) f.images else emptyList(),
+                f.minutes,
             )
         }
-        val tasks = all.mapNotNull { t ->
+        val tasks = f.tasks.mapNotNull { t ->
             taskAt(t)?.let { ReminderItem(row.id + t.id, row.id, t.id, t.text, it, null, false, t.done, row.kind, row.takeIf { row.kind != "reminder" }, minutes = t.minutes ?: 30) }
         }
         listOfNotNull(own) + tasks

@@ -1,5 +1,8 @@
 package io.cleannotes.app
 
+import androidx.compose.runtime.movableContentOf
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.material3.SnackbarResult
 import android.provider.Settings
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
@@ -36,7 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import org.json.JSONObject
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -178,6 +180,12 @@ class MainActivity : ComponentActivity() {
 fun NotesApp(app: App, shared: MutableState<Intent?>) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        app.trashed.collectLatest { ids ->
+            val label = if (ids.size == 1) "Moved to Trash" else "${ids.size} notes moved to Trash"
+            if (snackbar.showSnackbar(label, "Undo") == SnackbarResult.ActionPerformed) app.scope.launch { ids.forEach { app.restoreNote(it) } }
+        }
+    }
     var syncing by remember { mutableStateOf(false) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     // A second note open beside [openId] on wide screens.
@@ -204,7 +212,7 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
     // A PDF to open with the note, when the note was opened from the PDFs list.
     var openPdf by rememberSaveable { mutableStateOf<String?>(null) }
     // Out here, so the list keeps its scroll while a note is open in its place, and has its notes on its first frame back.
-    val notes by app.db.dao().liveNotes().collectAsStateWithLifecycle(emptyList())
+    val notes by app.notes.collectAsStateWithLifecycle(emptyList())
     val remindNote = { noteId: String ->
         reminderAttach = noteId
         reminderTask = null
@@ -303,20 +311,22 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
         Box(Modifier.predictiveBack { connecting = false }) { PairScreen(app.sync, onBack = { connecting = false }) }
     } else {
     // The editor, a note, or the list; on wide screens the list stays beside the note and the editor is a pop-up.
-    val reminderPane = @Composable {
+    val unsaved = remember { mutableStateOf(false) }
+    // Movable, so a rotation that swaps the two layouts below keeps what was being typed, and the editor its undo history.
+    val reminderPane = movable<Unit> {
         ReminderScreen(
             app, reminderId.takeIf { it != "new" && it != "task" }, reminderAttach,
             reminderTask?.takeIf { reminderId == "task" }?.split('/')?.let { it[0] to it[1] },
             onClose = { if (fromWidget) activity?.finish() else reminderId = null },
             onOpenNote = { reminderId = null; trail = emptyList(); sideId = null; openPdf = null; openId = it },
-            at = reminderAt, title = reminderTitle,
+            at = reminderAt, title = reminderTitle, unsaved = unsaved,
         )
     }
-    val notePane = @Composable { id: String ->
+    val notePane = movable<String> { id ->
         // Keyed, so switching to another note (a new sub-note) builds a fresh editor for it.
         key(id) {
             NoteScreen(
-                app, id, view.removePrefix("tag:").takeIf { view.startsWith("tag:") }, openPdf, peekBack = trail.isEmpty() && !fromWidget && !split,
+                app, id, notes, view.removePrefix("tag:").takeIf { view.startsWith("tag:") }, openPdf, peekBack = trail.isEmpty() && !fromWidget && !split,
                 onClose = {
                     if (fromWidget && trail.isEmpty()) activity?.finish()
                     // The note beside takes its place.
@@ -333,10 +343,10 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
             )
         }
     }
-    val sidePane = @Composable { id: String ->
+    val sidePane = movable<String> { id ->
         key(id) {
             NoteScreen(
-                app, id, view.removePrefix("tag:").takeIf { view.startsWith("tag:") }, null, peekBack = false,
+                app, id, notes, view.removePrefix("tag:").takeIf { view.startsWith("tag:") }, null, peekBack = false,
                 onClose = { sideId = null },
                 onOpenTag = { fromWidget = false; openId = null; trail = emptyList(); view = "tag:$it" },
                 onOpenNote = { sideId = it },
@@ -351,7 +361,7 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
     val newReminder = { at: String?, title: String? ->
         reminderAttach = null; reminderTask = null; reminderAt = at; reminderTitle = title; reminderId = "new"
     }
-    val listPane = @Composable {
+    val listPane = movable<Unit> {
         NoteList(
             app, syncing, snackbar, view, notes, listState, gridState, dailyDay,
             onView = { view = it },
@@ -382,13 +392,13 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
             Row(Modifier.fillMaxSize()) {
                 // Sidebar and list from 1200dp, as the list keeps its own permanent drawer there.
                 // Two notes take the sidebar's room.
-                Box(Modifier.width(if (width >= SIDEBAR_WIDTH && sideId == null) 640.dp else 340.dp).fillMaxHeight()) { listPane() }
+                Box(Modifier.width(if (width >= SIDEBAR_WIDTH && sideId == null) 640.dp else 340.dp).fillMaxHeight()) { listPane(Unit) }
                 VerticalDivider()
                 Box(Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.background)) {
                     openId?.let { notePane(it) } ?: if (view == "daily") {
                         val pillShown = remember { mutableStateOf(true) }
                         Agenda(
-                            app, notes, remember(notes) { notes.associate { it.id to JSONObject(it.raw).optString("color") } }, dailyDay, app.todayView == "week",
+                            app, notes, remember(notes) { notes.associate { it.id to it.facts.color } }, dailyDay, app.todayView == "week",
                             onOpen = { trail = emptyList(); openPdf = null; openId = it },
                             onEdit = { reminderAttach = null; reminderTask = null; reminderId = it },
                             onEditTask = remindTask, onMore = newReminder,
@@ -412,10 +422,11 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
             }
             if (reminderId != null) Dialog(
                 { if (fromWidget) activity?.finish() else reminderId = null },
-                DialogProperties(usePlatformDefaultWidth = false),
+                // A stray tap outside must not drop what was typed; Back asks first.
+                DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = !unsaved.value),
             ) {
                 Surface(Modifier.widthIn(max = 560.dp).fillMaxWidth(.9f).fillMaxHeight(.9f), RoundedCornerShape(28.dp)) {
-                    key(reminderId, reminderTask) { reminderPane() }
+                    key(reminderId, reminderTask) { reminderPane(Unit) }
                 }
             }
         }
@@ -440,14 +451,14 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
             CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalNoteAnim provides this, LocalOpenFrom provides openFrom, LocalBackPeek provides peeking) {
                 if (target?.startsWith("reminder:") == true) {
                     val back = Modifier.predictiveBack(peek = openId == null && !fromWidget) { if (fromWidget) activity?.finish() else reminderId = null }
-                    key(target) { Box(back) { reminderPane() } }
+                    key(target) { Box(back) { reminderPane(Unit) } }
                 } else if (id != null) {
                     notePane(id)
                 } else {
                     // Recorded only at rest, so the picture never misses the card a note is growing out of.
                     val still = transition.currentState == transition.targetState
                     Box(Modifier.drawWithContent { if (still) { listLayer.record { this@drawWithContent.drawContent() }; drawLayer(listLayer) } else drawContent() }) {
-                        listPane()
+                        listPane(Unit)
                     }
                 }
             }
@@ -455,6 +466,12 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
         }
     }
     }
+}
+
+@Composable
+private fun <T> movable(content: @Composable (T) -> Unit): @Composable (T) -> Unit {
+    val latest by rememberUpdatedState(content)
+    return remember { movableContentOf { it: T -> latest(it) } }
 }
 
 /** List items fade and slide with the theme's springs as they come, go and move. */

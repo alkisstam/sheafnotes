@@ -1,5 +1,8 @@
 package io.cleannotes.app
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.MaterialTheme
+import android.os.Build
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -172,6 +175,8 @@ private fun withLinkItem(callback: ActionMode.Callback, state: NoteViewState) = 
 fun NoteView(app: App, note: NoteRow, state: NoteViewState, pdf: String?, path: String?, remindAt: String?, modifier: Modifier = Modifier, side: Boolean = false) {
     val dark = LocalDark.current
     val deviceFonts = !LocalWebFonts.current
+    val wallpaper by app.wallpaperColors.collectAsState()
+    val colors = if (wallpaper && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) editorColors(MaterialTheme.colorScheme).toString() else null
     var payload by remember { mutableStateOf<String?>(null) }
     var ready by remember { mutableStateOf(false) }
     // The editor's "/image" and "/pdf" commands open a file input; Android answers it with the document picker.
@@ -232,7 +237,7 @@ fun NoteView(app: App, note: NoteRow, state: NoteViewState, pdf: String?, path: 
         }
     }
 
-    LaunchedEffect(note.raw, dark, deviceFonts, path, remindAt) {
+    LaunchedEffect(note.raw, dark, deviceFonts, colors, path, remindAt) {
         // Ids are UUIDs, so a substring match finds exactly the attachments this note uses.
         val used = app.db.dao().attachments().filter { note.raw.contains(it.id) }
         // A locked note goes to the page decrypted and without its lock fields; saves come back that way and App.saveNote encrypts them.
@@ -245,6 +250,7 @@ fun NoteView(app: App, note: NoteRow, state: NoteViewState, pdf: String?, path: 
             .put("files", JSONArray(used.filter { it.tbl == "files" }.map { JSONObject(it.raw) }))
             .put("dark", dark)
             .put("deviceFonts", deviceFonts)
+            .put("colors", colors?.let(::JSONObject) ?: JSONObject.NULL)
             .put("pdf", pdf?.let(::JSONObject) ?: JSONObject.NULL)
             .put("path", path?.let(::JSONObject) ?: JSONObject.NULL)
             .put("remindAt", remindAt ?: JSONObject.NULL)

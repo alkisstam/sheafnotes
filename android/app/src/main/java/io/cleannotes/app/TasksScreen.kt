@@ -35,11 +35,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
@@ -102,9 +97,9 @@ fun TasksBody(app: App, groups: TaskGroups, onOpen: (String) -> Unit) {
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { add() }),
-                    supportingText = due?.let { { Text("Due ${dueLabel(it, today)}${remind?.let { r -> " $r" }.orEmpty()}") } },
+                    supportingText = due?.let { { Text("Due ${dueLabel(it, today)}${remind?.let { r -> " ${timeText(r)}" }.orEmpty()}") } },
                 )
-                IconButton(onClick = { picking = true }) { Icon(Icons.Default.DateRange, "Due date for new task") }
+                IconButton(onClick = { picking = true }) { Icon(painterResource(R.drawable.ic_calendar_days), "Due date for new task") }
             }
         }
         if (open == 0) {
@@ -124,7 +119,7 @@ fun TasksBody(app: App, groups: TaskGroups, onOpen: (String) -> Unit) {
             item(key = "done") {
                 val turn by animateFloatAsState(if (showDone) 0f else if (LocalLayoutDirection.current == LayoutDirection.Rtl) 90f else -90f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "doneChevron")
                 Row(Modifier.itemMotion(this).fillMaxWidth().clickable { showDone = !showDone }.padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp).graphicsLayer { rotationZ = turn })
+                    Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.size(18.dp).graphicsLayer { rotationZ = turn })
                     Text("Completed  ${groups.done.size}", style = MaterialTheme.typography.labelLarge)
                 }
             }
@@ -169,14 +164,14 @@ private fun TaskLine(app: App, t: TaskRef, today: String, onOpen: (String) -> Un
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 t.due?.let {
-                    Text(dueLabel(it, today) + t.remind?.let { r -> " $r" }.orEmpty(), style = MaterialTheme.typography.labelMedium,
+                    Text(dueLabel(it, today) + t.remind?.let { r -> " ${timeText(r)}" }.orEmpty(), style = MaterialTheme.typography.labelMedium,
                         color = if (late) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(t.noteTitle.ifBlank { "Untitled" }, style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        IconButton(onClick = onDate) { Icon(Icons.Default.DateRange, "Due date for ${t.text}") }
+        IconButton(onClick = onDate) { Icon(painterResource(R.drawable.ic_calendar_days), "Due date for ${t.text}") }
     }
 }
 
@@ -223,8 +218,8 @@ fun DueDialog(initial: String?, initialRemind: String?, onDone: (String?, String
             DatePicker(state, title = null, headline = null, showModeToggle = false)
             Row(Modifier.fillMaxWidth().clickable { if (onAddReminder != null) onAddReminder(state.selectedDateMillis?.let(::millisToKey)) else timing = true }.padding(24.dp, 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_bell), null, Modifier.size(18.dp))
-                Text(remind?.let { "Reminder at $it" } ?: "Add reminder", Modifier.weight(1f).padding(start = 12.dp))
-                if (remind != null) IconButton(onClick = { remind = null }) { Icon(Icons.Default.Close, "Remove reminder", Modifier.size(18.dp)) }
+                Text(remind?.let { "Reminder at ${timeText(it)}" } ?: "Add reminder", Modifier.weight(1f).padding(start = 12.dp))
+                if (remind != null) IconButton(onClick = { remind = null }) { Icon(painterResource(R.drawable.ic_x), "Remove reminder", Modifier.size(18.dp)) }
             }
         }
     }

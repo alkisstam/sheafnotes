@@ -1,13 +1,17 @@
 package io.cleannotes.app
 
 import java.text.Normalizer
+import java.util.concurrent.ConcurrentHashMap
 
 // Port of src/lib/search.ts: case- and accent-insensitive matching, so "καλημερα" finds "Καλημέρα" and "cafe" finds "Café".
 
 private val marks = Regex("\\p{M}")
 private val spaces = Regex("[\\s\\p{Z}]+")
 
-private fun foldChar(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(marks, "").lowercase().replace('ς', 'σ')
+private fun foldText(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(marks, "").lowercase().replace('ς', 'σ')
+
+// Normalizing one letter at a time is slow, and a library only uses a few hundred different ones.
+private val foldedLetters = ConcurrentHashMap<Int, String>()
 
 /** The folded text plus, for each folded character, its index in the original. */
 fun fold(text: String): Pair<String, IntArray> {
@@ -15,9 +19,10 @@ fun fold(text: String): Pair<String, IntArray> {
     val map = ArrayList<Int>()
     var i = 0
     while (i < text.length) {
-        val n = Character.charCount(text.codePointAt(i))
+        val code = text.codePointAt(i)
+        val n = Character.charCount(code)
         // Final sigma: "ΚΟΣΜΟΣ" lowercases letter by letter to σ, but people type ς.
-        val base = foldChar(text.substring(i, i + n))
+        val base = foldedLetters.getOrPut(code) { foldText(text.substring(i, i + n)) }
         folded.append(base)
         repeat(base.length) { map += i }
         i += n
@@ -43,7 +48,7 @@ fun findRanges(text: String, query: String): List<IntRange> {
 }
 
 /** Same result as fold(text).first without the position map, and much faster. */
-fun includesFolded(text: String, query: String) = foldChar(text).contains(foldQuery(query))
+fun includesFolded(text: String, query: String) = foldText(text).contains(foldQuery(query))
 
 data class Snippet(val before: String, val match: String, val after: String)
 

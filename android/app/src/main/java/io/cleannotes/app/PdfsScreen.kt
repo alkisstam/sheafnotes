@@ -45,7 +45,7 @@ fun formatBytes(n: Long): String = when {
 /** Port of the web's PDFs view: every PDF, newest first, opening in the note it belongs to. */
 @Composable
 fun PdfsBody(app: App, notes: List<NoteRow>, onOpen: (note: String, target: String) -> Unit) {
-    val files by app.db.dao().livePdfs().collectAsStateWithLifecycle(emptyList())
+    val files by remember { app.db.dao().livePdfs() }.collectAsStateWithLifecycle(emptyList())
     if (files.isEmpty()) {
         Text("No PDFs yet. Type /pdf in a note to add one.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         return

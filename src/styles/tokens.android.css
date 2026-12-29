@@ -40,8 +40,10 @@
   --ink: #211e1a;
   --ink-2: #57514a;
   --ink-3: #6f685d;
-  --tint-ink-2: 85%;
-  --tint-ink-3: 72%;
+  /* On the strongest note colors only the full ink passes 4.5:1, so size and place rank the text there. */
+  --tint-ink-2: 100%;
+  --tint-ink-3: 100%;
+  --tint-soft: rgb(255 255 255 / 0.22);
   --faded: 0.6;
   --line: rgb(33 30 26 / 0.11);
   --line-strong: rgb(33 30 26 / 0.22);
@@ -57,7 +59,7 @@
   --glow: rgb(214 158 96 / 0.11);
   --grain-opacity: 0.32;
   --pdf-bg: #e4dfd4;
-  --line-control: var(--line-strong);
+  --line-control: #8e887f;
   --accent-fill: var(--accent);
   --danger: var(--accent);
   --danger-soft: var(--accent-soft);
@@ -92,6 +94,8 @@
   --accent: #f0805f;
   --accent-ink: #1e0f09;
   --accent-soft: rgb(240 128 95 / 0.15);
+  --tint-soft: rgb(0 0 0 / 0.22);
+  --line-control: #6f6a62;
   --mark: rgb(224 182 74 / 0.3);
   --mark-ink: #f6e9c6;
   --code-bg: rgb(236 231 221 / 0.08);
@@ -100,3 +104,21 @@
   --grain-opacity: 0.16;
   --pdf-bg: #121110;
 }
+
+[data-color] { --line-control: var(--ink-3); }
+
+/* Finger-sized targets. :root puts these over editor.css and app.css, which load later. */
+:root .editor-toolbar > button, :root .editor-toolbar .menu-trigger { width: 48px; height: 48px; }
+:root .editor-toolbar > .toolbar-more { box-shadow: -6px 0 6px var(--raised), 8px 0 0 var(--raised); }
+:root .editor-toolbar select { height: 48px; }
+:root .format-menu:not(.link-hint, :has(> .format-link)) { display: grid; grid-template-columns: repeat(5, 48px); }
+:root .format-menu > button, :root .format-link button { width: 48px; height: 48px; }
+:root .format-menu > .format-sep { display: none; }
+:root .format-link input { width: min(220px, 50vw); height: 48px; }
+/* These grow past what they draw, up to the next row's own target. */
+:root .prose .task-check input { inset: -12px auto auto -22px; width: 49px; height: 41px; }
+:root .task-due button::before { inset: -10px -2px; }
+:root .doc-crumbs button { padding: 14px 0; margin: -14px 0; }
+:root :is(.doc-tags, .doc-remind) { position: relative; }
+:root .doc-tags::before { content: ''; position: absolute; inset: -10px 0 -4px; }
+:root .doc-remind::before { content: ''; position: absolute; inset: -4px 0 -16px; }

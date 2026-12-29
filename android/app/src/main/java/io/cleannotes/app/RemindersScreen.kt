@@ -1,5 +1,7 @@
 package io.cleannotes.app
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
@@ -10,8 +12,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.Icons
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.tooling.preview.Preview
@@ -88,6 +88,7 @@ fun ReminderTiles(groups: ReminderGroups, tab: String?, onTab: (String?) -> Unit
             val (key, label, icon) = t
             val on = tab == key
             Surface(
+                selected = on,
                 onClick = { onTab(if (on) null else key) },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(20.dp),
@@ -96,7 +97,7 @@ fun ReminderTiles(groups: ReminderGroups, tab: String?, onTab: (String?) -> Unit
                 Column(Modifier.padding(14.dp)) {
                     Icon(painterResource(icon), null, Modifier.size(20.dp))
                     Text("$count", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.headlineSmall)
-                    Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = MaterialTheme.typography.labelMedium.fontSize))
                 }
             }
         }
@@ -228,12 +229,13 @@ fun ReminderCard(
 ) {
     val late = !r.done && r.at.isBefore(LocalDateTime.now())
     val shape = RoundedCornerShape(16.dp)
+    val bg = noteColor(color, LocalDark.current)
     Surface(
         modifier = modifier.clip(shape).combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = shape,
-        color = noteColor(color, LocalDark.current) ?: MaterialTheme.colorScheme.surfaceContainer,
+        color = bg ?: MaterialTheme.colorScheme.surfaceContainer,
         border = if (picked) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-    ) {
+    ) { OnNoteColor(bg != null) {
         Row(Modifier.padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
             if (selecting) RoundTick(picked, if (picked) "Deselect ${r.title}" else "Select ${r.title}", onToggle)
             else RoundTick(r.done, if (r.done) "Mark ${r.title} not done" else "Mark ${r.title} done") { app.scope.launch { tick(app, r) } }
@@ -274,7 +276,7 @@ fun ReminderCard(
                 Icon(painterResource(R.drawable.ic_star_filled), "Favorite", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
             }
         }
-    }
+    } }
 }
 
 /** A reminder's long-press menu, the same actions as its right-click menu on the web. */
@@ -322,7 +324,7 @@ fun RoundTick(on: Boolean, label: String, onClick: () -> Unit) = IconButton(onCl
         contentAlignment = Alignment.Center,
     ) {
         AnimatedVisibility(on, enter = scaleIn(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()), exit = scaleOut(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())) {
-            Icon(Icons.Default.Check, null, Modifier.size(15.dp), tint = c.onPrimary)
+            Icon(painterResource(R.drawable.ic_check), null, Modifier.size(15.dp), tint = c.onPrimary)
         }
     }
 }

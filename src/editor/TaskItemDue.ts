@@ -1,6 +1,6 @@
 import { TaskItem } from '@tiptap/extension-list';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
-import { dateKey, dueLabel } from '../lib/dates';
+import { clockLabel, dateKey, dueLabel } from '../lib/dates';
 
 type OpenDue = (anchor: DOMRect, due: string | null, set: (due: string | null) => void, task: { id: string; remind: string | null }) => void;
 type HostDue = (due: string | null, remind: string | null, set: (due: string | null, remind: string | null) => void, task: string) => void;
@@ -97,7 +97,7 @@ export const TaskItemDue = TaskItem.extend({
         check.checked = Boolean(node.attrs.checked);
         // The to-do's own line, without the ones nested under it.
         check.setAttribute('aria-label', `Mark "${node.firstChild?.textContent || 'to-do'}" ${node.attrs.checked ? 'not done' : 'done'}`);
-        const label = due ? dueLabel(due, today) + (node.attrs.remind ? ` ${node.attrs.remind}` : '') : '';
+        const label = due ? dueLabel(due, today) + (node.attrs.remind ? ` ${clockLabel(node.attrs.remind)}` : '') : '';
         dueBtn.textContent = due ? label : '+ date';
         dueBtn.setAttribute('aria-label', due ? `Due ${label}. Change date` : 'Add due date');
         dueWrap.dataset.set = String(Boolean(due));

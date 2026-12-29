@@ -37,6 +37,13 @@ export function dueLabel(key: string, today = dateKey()): string {
   return shortDate(key, today);
 }
 
+/** A to-do's stored "HH:mm" as the reader's language writes it. */
+export function clockLabel(time: string): string {
+  const [h, m] = time.split(':').map(Number);
+  const d = new Date(2000, 0, 1, h, m);
+  return Number.isNaN(+d) ? time : d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
 export function relativeTime(ts: number, now = Date.now()): string {
   const min = Math.floor((now - ts) / 60000);
   if (min < 1) return 'Just now';

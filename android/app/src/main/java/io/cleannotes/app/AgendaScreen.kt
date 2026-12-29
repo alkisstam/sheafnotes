@@ -1,5 +1,12 @@
 package io.cleannotes.app
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -80,25 +87,22 @@ import androidx.compose.ui.zIndex
 import androidx.core.content.edit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.time.format.TextStyle
-import java.util.Locale
 import kotlin.math.roundToInt
 
-private val GUTTER = 52.dp
+/** How much larger than usual the phone's text size draws the agenda's small labels. */
+@Composable
+private fun labelScale() = with(LocalDensity.current) { 11.sp.toDp() / 11.dp }
 
 private fun weekDays(day: String): List<String> {
     val d = LocalDate.parse(day)
     val start = d.minusDays(((d.dayOfWeek.value % 7 - firstDayOfWeek() + 7) % 7).toLong())
     return List(7) { start.plusDays(it.toLong()).toString() }
 }
-
-private fun timeText(t: LocalTime) = t.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
 
 /** Port of the web's Agenda: the picked day, or its week on wide screens, as a timeline of reminders and timed to-dos. */
 @Composable
@@ -108,15 +112,15 @@ fun Agenda(
     onMore: (at: String, title: String?) -> Unit, modifier: Modifier = Modifier,
 ) {
     var day by dailyDay
+    val textScale = labelScale()
+    val gutter = 12.dp + 40.dp * textScale
     val days = remember(week, day) { if (week) weekDays(day) else listOf(day) }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) { while (true) { delay(60_000L - now.second * 1000L); now = LocalDateTime.now() } }
     val today = now.toLocalDate().toString()
     val timed = remember(all, days) { reminderItems(all).filter { it.at.toLocalDate().toString() in days }.groupBy { it.at.toLocalDate().toString() } }
     val allDay = remember(all, days) {
-        all.filter { it.trashedAt == null && it.archivedAt == null }.flatMap {
-            extractTasks(it.id, it.title.ifBlank { "Untitled" }, JSONObject(it.raw).getJSONObject("content"))
-        }.filter { it.due in days && it.remind == null }.groupBy { it.due!! }
+        all.filter { it.trashedAt == null && it.archivedAt == null }.flatMap { it.facts.tasks }.filter { it.due in days && it.remind == null }.groupBy { it.due!! }
     }
     var add by remember { mutableStateOf<Add?>(null) }
     // The block showing its resize handles, by item key.
@@ -148,26 +152,28 @@ fun Agenda(
             IconButton({ day = addDays(day, if (week) 7 else 1) }) { Icon(painterResource(R.drawable.ic_chevron_right), if (week) "Next week" else "Next day") }
         }
         if (week) Row(Modifier.fillMaxWidth()) {
-            Spacer(Modifier.width(GUTTER))
+            Spacer(Modifier.width(gutter))
             days.forEach { d ->
                 val date = LocalDate.parse(d)
                 val on = d == today
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { day = d; app.todayView = "day" }.padding(vertical = 4.dp),
+                    Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Show day") { day = d; app.todayView = "day" }
+                        .semantics { contentDescription = (if (on) "Today, " else "") + longDate(d) }.padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                    Text(
-                        "${date.dayOfMonth}", Modifier.size(28.dp).clip(CircleShape).background(if (on) c.primary else c.surface).padding(top = 4.dp),
-                        color = if (on) c.onPrimary else c.onSurface, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge,
-                    )
+                    Text(date.dayOfWeek.getDisplayName(TextStyle.SHORT, LocalConfiguration.current.locales[0]), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = MaterialTheme.typography.labelSmall.fontSize))
+                    Box(Modifier.size(8.dp + 20.dp * textScale).clip(CircleShape).background(if (on) c.primary else c.surface), contentAlignment = Alignment.Center) {
+                        Text("${date.dayOfMonth}", color = if (on) c.onPrimary else c.onSurface, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                    }
                 }
             }
         }
         Row(Modifier.fillMaxWidth().heightIn(min = 36.dp)) {
-            Text("All day", Modifier.width(GUTTER).padding(top = 10.dp, end = 6.dp), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, textAlign = TextAlign.End)
+            Text("All day", Modifier.width(gutter).padding(top = 10.dp, end = 6.dp), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, textAlign = TextAlign.End)
             days.forEach { d ->
-                Column(Modifier.weight(1f).heightIn(min = 36.dp).clickable { add = Add(d, null, null) }.padding(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f).heightIn(min = 36.dp).clickable(onClickLabel = "Add") { add = Add(d, null, null) }
+                    .semantics { contentDescription = "All day, ${longDate(d)}" }.padding(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     allDay[d].orEmpty().forEach { t ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(c.secondaryContainer).clickable { onEditTask(t.noteId, t.id) }.padding(4.dp, 3.dp),
@@ -204,7 +210,7 @@ fun Agenda(
             }
         }.verticalScroll(scroll).padding(bottom = 88.dp)) {
             val line = c.outlineVariant
-            val gutterPx = with(LocalDensity.current) { GUTTER.toPx() }
+            val gutterPx = with(LocalDensity.current) { gutter.toPx() }
             Row(
                 Modifier.fillMaxWidth().height(hourDp * 24).drawBehind {
                     for (h in 1..23) drawLine(line, Offset(gutterPx, h * hourPx), Offset(size.width, h * hourPx), 1f)
@@ -215,10 +221,10 @@ fun Agenda(
                 },
             ) {
                 val is24 = DateFormat.is24HourFormat(LocalContext.current)
-                Box(Modifier.width(GUTTER).fillMaxHeight()) {
+                Box(Modifier.width(gutter).fillMaxHeight()) {
                     for (h in 1..23) Text(
                         if (is24) "%02d:00".format(h) else LocalTime.of(h, 0).format(DateTimeFormatter.ofPattern("h a")),
-                        Modifier.offset(y = hourDp * h - 7.dp).width(GUTTER).padding(end = 6.dp),
+                        Modifier.offset(y = hourDp * h - 7.dp * textScale).width(gutter).padding(end = 6.dp), maxLines = 1,
                         style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, textAlign = TextAlign.End,
                     )
                 }
@@ -279,7 +285,7 @@ fun Agenda(
                         }
                         if (d == today) {
                             val y = hourDp * ((now.hour * 60 + now.minute) / 60f)
-                            Box(Modifier.offset(y = y - 1.dp).fillMaxWidth().height(2.dp).background(c.error).zIndex(2f))
+                            Box(Modifier.offset(y = y - 1.dp).fillMaxWidth().height(2.dp).background(c.error).zIndex(-1f))
                             Box(Modifier.offset(x = (-4).dp, y = y - 5.dp).size(10.dp).clip(CircleShape).background(c.error).zIndex(2f))
                         }
                     }
@@ -298,7 +304,7 @@ private data class Add(val day: String, val start: Int?, val minutes: Int?)
 @Composable
 private fun Tick(on: Boolean, label: String, color: Color, onClick: () -> Unit) = Box(
     Modifier.size(16.dp).clip(CircleShape).border(1.5.dp, color, CircleShape).background(if (on) color else Color.Transparent)
-        .clickable(onClickLabel = label, onClick = onClick),
+        .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
 )
 
 /**
@@ -368,7 +374,12 @@ private fun Block(
                     ) { change, amount -> change.consume(); dx += amount.x; dy += amount.y }
                 }
                 // A long-press ends in a click on release; that one only picks the block.
-                .clickable(onClick = { if (!held) onClick() }),
+                .clickable(onClick = { if (!held) onClick() })
+                // Short and narrow blocks leave the times out.
+                .semantics {
+                    val from = LocalTime.of(start / 60, start % 60)
+                    contentDescription = "${r.title}, ${timeText(from)} – ${timeText(from.plusMinutes(length.toLong()))}" + if (r.done) ", done" else ""
+                },
             shape = shape,
             color = fill,
             border = if (picked) BorderStroke(2.dp, c.primary) else null,
@@ -462,7 +473,7 @@ fun TodayPill(app: App, month: Boolean, modifier: Modifier = Modifier) {
                 val on = key == shown
                 Row(
                     Modifier.clip(CircleShape).background(if (on) c.secondaryContainer else Color.Transparent)
-                        .clickable(onClickLabel = label) { app.todayView = key }
+                        .selectable(on, role = Role.Tab) { app.todayView = key }
                         .animateContentSize(motion.fastSpatialSpec())
                         .heightIn(min = 44.dp).padding(horizontal = if (on) 16.dp else 12.dp),
                     verticalAlignment = Alignment.CenterVertically,

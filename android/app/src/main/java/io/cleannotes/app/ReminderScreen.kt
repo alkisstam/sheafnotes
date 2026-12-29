@@ -1,5 +1,18 @@
 package io.cleannotes.app
 
+import kotlin.math.roundToInt
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.material3.TimeInput
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.DisposableEffect
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.fadeOut
 
 import androidx.compose.animation.fadeIn
@@ -54,8 +67,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilledTonalIconButton
@@ -142,6 +153,8 @@ fun ReminderScreen(
     app: App, id: String?, attach: String?, task: Pair<String, String>?, onClose: () -> Unit, onOpenNote: (String) -> Unit,
     // A new reminder's time ("YYYY-MM-DDTHH:MM") and title, from Today's calendar.
     at: String? = null, title: String? = null,
+    /** Kept true while the form holds changes that closing it would drop. */
+    unsaved: MutableState<Boolean>,
 ) {
     // An existing reminder opens to view; Edit switches to the form, and Cancel goes back with the changes dropped.
     val existing = remember {
@@ -152,14 +165,14 @@ fun ReminderScreen(
     var editing by rememberSaveable { mutableStateOf(!existing) }
     var rev by rememberSaveable { mutableIntStateOf(0) }
     key(rev) {
-        ReminderForm(app, id, attach, task, onClose, onOpenNote, editing, if (existing) { on, drop -> editing = on; if (drop) rev++ } else null, at, title)
+        ReminderForm(app, id, attach, task, onClose, onOpenNote, editing, if (existing) { on, drop -> editing = on; if (drop) rev++ } else null, at, title, unsaved)
     }
 }
 
 @Composable
 private fun ReminderForm(
     app: App, id: String?, attach: String?, task: Pair<String, String>?, onClose: () -> Unit, onOpenNote: (String) -> Unit,
-    editing: Boolean, onEdit: ((on: Boolean, drop: Boolean) -> Unit)?, startAt: String?, given: String?,
+    editing: Boolean, onEdit: ((on: Boolean, drop: Boolean) -> Unit)?, startAt: String?, given: String?, unsaved: MutableState<Boolean>,
 ) {
     val ro = !editing
     val ctx = LocalContext.current
@@ -215,6 +228,7 @@ private fun ReminderForm(
     }
 
     val save = save@{
+        open = null
         val at = "${day}T%02d:%02d".format(hour, minute)
         if (task != null && todo != null) {
             val name = title.trim()
@@ -274,6 +288,21 @@ private fun ReminderForm(
     }
     val cancel = { if (onEdit != null) onEdit(false, true) else onClose() }
     var askDelete by remember { mutableStateOf(false) }
+    val entered = listOf(title, favorite, repeat, ref, day, hour, minute, todos.filter { it.text.isNotBlank() }, images.toList()).toString()
+    val opened = rememberSaveable(editing) { entered }
+    var askDiscard by remember { mutableStateOf(false) }
+    val changed = editing && entered != opened
+    DisposableEffect(changed) {
+        unsaved.value = changed
+        onDispose { unsaved.value = false }
+    }
+    BackHandler(changed) { askDiscard = true }
+    if (askDiscard) AlertDialog(
+        onDismissRequest = { askDiscard = false },
+        title = { Text(if (id == null && task == null) "Discard this reminder?" else "Discard your changes?") },
+        confirmButton = { TextButton(onClick = { askDiscard = false; onClose() }) { Text("Discard", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { askDiscard = false }) { Text("Keep editing") } },
+    )
 
     val clear = TextFieldDefaults.colors(
         focusedContainerColor = Color.Transparent,
@@ -350,7 +379,7 @@ private fun ReminderForm(
                                 Thumb(app, img, 96.dp)
                                 if (!ro) IconButton(onClick = { images -= img }, Modifier.align(Alignment.TopEnd).size(32.dp)) {
                                     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                                        Icon(Icons.Default.Close, "Remove image", Modifier.padding(4.dp).size(14.dp))
+                                        Icon(painterResource(R.drawable.ic_x), "Remove image", Modifier.padding(4.dp).size(14.dp))
                                     }
                                 }
                             }
@@ -478,7 +507,7 @@ private fun PictureViewer(app: App, id: String, onClose: () -> Unit) = Dialog(on
             Image(it, null, Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y }, contentScale = ContentScale.Fit)
         }
         IconButton(onClick = onClose, Modifier.align(Alignment.TopEnd).systemBarsPadding().padding(8.dp)) {
-            Icon(Icons.Default.Close, "Close image", tint = Color.White)
+            Icon(painterResource(R.drawable.ic_x), "Close image", tint = Color.White)
         }
     }
 }
@@ -503,7 +532,7 @@ fun NoteCard(note: NoteRow, modifier: Modifier = Modifier, compact: Boolean = fa
         }
     }
     if (onRemove != null) IconButton(onClick = onRemove, Modifier.align(Alignment.TopEnd).size(32.dp)) {
-        Icon(Icons.Default.Close, "Detach note", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+        Icon(painterResource(R.drawable.ic_x), "Detach note", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
     }
 }
 
@@ -538,21 +567,29 @@ fun connectedToggleShapes(i: Int, n: Int): IconToggleButtonShapes = connectedSha
 private fun WheelTimePicker(hour: Int, minute: Int, is24h: Boolean, onChange: (hour: Int, minute: Int) -> Unit) {
     val change by rememberUpdatedState(onChange)
     val big = MaterialTheme.typography.displayMedium
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (is24h) Wheel(24, hour, true, big, { "%02d".format(it) }) { change(it, minute) }
-        else Wheel(12, hour % 12, true, big, { "${if (it == 0) 12 else it}" }) { change(it + if (hour >= 12) 12 else 0, minute) }
+    var typing by rememberSaveable { mutableStateOf(false) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    if (typing) {
+        val typed = rememberTimePickerState(hour, minute, is24h)
+        LaunchedEffect(typed) { snapshotFlow { typed.hour to typed.minute }.drop(1).collect { (h, m) -> change(h, m) } }
+        TimeInput(typed)
+    } else Row(verticalAlignment = Alignment.CenterVertically) {
+        if (is24h) Wheel(24, hour, "Hour", true, big, { "%02d".format(it) }) { change(it, minute) }
+        else Wheel(12, hour % 12, "Hour", true, big, { "${if (it == 0) 12 else it}" }) { change(it + if (hour >= 12) 12 else 0, minute) }
         Text(":", Modifier.padding(horizontal = 8.dp), style = big)
-        Wheel(60, minute, true, big, { "%02d".format(it) }) { change(hour, it) }
+        Wheel(60, minute, "Minute", true, big, { "%02d".format(it) }) { change(hour, it) }
         if (!is24h) {
             val amPm = java.text.DateFormatSymbols.getInstance().amPmStrings
-            Wheel(2, if (hour >= 12) 1 else 0, false, MaterialTheme.typography.titleLarge, { amPm[it] }) { change(hour % 12 + it * 12, minute) }
+            Wheel(2, if (hour >= 12) 1 else 0, "AM or PM", false, MaterialTheme.typography.titleLarge, { amPm[it] }) { change(hour % 12 + it * 12, minute) }
         }
+    }
+    IconButton(onClick = { typing = !typing }) { Icon(painterResource(if (typing) R.drawable.ic_clock else R.drawable.ic_keyboard), if (typing) "Use the wheels" else "Type the time") }
     }
 }
 
 /** One wheel of [count] values, three rows tall; the middle row is the picked one. A looping wheel runs on in both directions. */
 @Composable
-private fun Wheel(count: Int, value: Int, loop: Boolean, style: TextStyle, label: (Int) -> String, onPick: (Int) -> Unit) {
+private fun Wheel(count: Int, value: Int, name: String, loop: Boolean, style: TextStyle, label: (Int) -> String, onPick: (Int) -> Unit) {
     val row = 56.dp
     val half = with(LocalDensity.current) { row.toPx() / 2 }
     val pick by rememberUpdatedState(onPick)
@@ -562,13 +599,21 @@ private fun Wheel(count: Int, value: Int, loop: Boolean, style: TextStyle, label
     val state = rememberLazyListState(if (loop) count * 500 + value - 1 else value)
     val centre by remember { derivedStateOf { state.firstVisibleItemIndex + if (state.firstVisibleItemScrollOffset > half) 2 else 1 } }
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     LaunchedEffect(state) {
         snapshotFlow { centre }.drop(1).collect {
             haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
             valueAt(it).takeIf { v -> v in 0 until count }?.let(pick)
         }
     }
-    LazyColumn(Modifier.height(row * 3).width(if (loop) 88.dp else 64.dp), state, flingBehavior = rememberSnapFlingBehavior(state)) {
+    // To TalkBack a wheel is one slider: a swipe up or down moves it by one.
+    val spoken = Modifier.clearAndSetSemantics {
+        contentDescription = name
+        stateDescription = label(value)
+        progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), 0f..(count - 1).toFloat(), count - 2)
+        setProgress { to -> scope.launch { state.scrollToItem(state.firstVisibleItemIndex + to.roundToInt() - value) }; true }
+    }
+    LazyColumn(spoken.height(row * 3).width(if (loop) 88.dp else 64.dp), state, flingBehavior = rememberSnapFlingBehavior(state)) {
         items(total) { i ->
             val v = valueAt(i)
             Box(Modifier.height(row).fillMaxWidth(), contentAlignment = Alignment.Center) {
