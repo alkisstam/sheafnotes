@@ -1,5 +1,10 @@
 package io.cleannotes.app
 
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.MaterialTheme
 import android.os.Build
@@ -168,11 +173,15 @@ private fun withLinkItem(callback: ActionMode.Callback, state: NoteViewState) = 
     }
 }
 
+/** A physical keyboard is attached, so none shows on screen while typing. */
+@Composable
+fun hasKeyboard() = LocalConfiguration.current.let { it.keyboard != Configuration.KEYBOARD_NOKEYS && it.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO }
+
 /** Shows and edits a note with the web app's own Tiptap editor. */
+@OptIn(ExperimentalLayoutApi::class)
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-/** `path` is the breadcrumb as JSON text: {notebook, parents: [{id, title}]}. */
-fun NoteView(app: App, note: NoteRow, state: NoteViewState, pdf: String?, path: String?, remindAt: String?, modifier: Modifier = Modifier, side: Boolean = false) {
+fun NoteView(app: App, note: NoteRow, state: NoteViewState, pdf: String?, remindAt: String?, modifier: Modifier = Modifier, side: Boolean = false) {
     val dark = LocalDark.current
     val deviceFonts = !LocalWebFonts.current
     val wallpaper by app.wallpaperColors.collectAsState()
@@ -237,7 +246,11 @@ fun NoteView(app: App, note: NoteRow, state: NoteViewState, pdf: String?, path: 
         }
     }
 
-    LaunchedEffect(note.raw, dark, deviceFonts, colors, path, remindAt) {
+    // The page's formatting bar shows only with a keyboard, on screen or attached.
+    val typing = WindowInsets.isImeVisible || hasKeyboard()
+    LaunchedEffect(ready, typing) { if (ready) state.web?.evaluateJavascript("document.documentElement.toggleAttribute('data-typing', $typing)", null) }
+
+    LaunchedEffect(note.raw, dark, deviceFonts, colors, remindAt) {
         // Ids are UUIDs, so a substring match finds exactly the attachments this note uses.
         val used = app.db.dao().attachments().filter { note.raw.contains(it.id) }
         // A locked note goes to the page decrypted and without its lock fields; saves come back that way and App.saveNote encrypts them.
@@ -252,8 +265,8 @@ fun NoteView(app: App, note: NoteRow, state: NoteViewState, pdf: String?, path: 
             .put("deviceFonts", deviceFonts)
             .put("colors", colors?.let(::JSONObject) ?: JSONObject.NULL)
             .put("pdf", pdf?.let(::JSONObject) ?: JSONObject.NULL)
-            .put("path", path?.let(::JSONObject) ?: JSONObject.NULL)
             .put("remindAt", remindAt ?: JSONObject.NULL)
+            .put("focusTitle", app.focusNote == note.id)
             .toString()
     }
 
@@ -311,6 +324,12 @@ fun NoteView(app: App, note: NoteRow, state: NoteViewState, pdf: String?, path: 
                         "history" -> {
                             state.canUndo = msg.getBoolean("undo")
                             state.canRedo = msg.getBoolean("redo")
+                        }
+                        // A page may not raise the keyboard itself without a tap in it.
+                        "showKeyboard" -> {
+                            app.focusNote = null
+                            requestFocus()
+                            post { ctx.getSystemService(InputMethodManager::class.java).showSoftInput(this, 0) }
                         }
                         "hideKeyboard" -> ctx.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
                         // Queued, so it runs after the bytes sent just before it are written.

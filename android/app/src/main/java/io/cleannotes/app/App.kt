@@ -185,8 +185,12 @@ class App : Application() {
                 .apply { if (parentId != null) put("parentId", parentId) }
         )
         fresh.add(id)
+        if (title.isEmpty() && body.isEmpty() && sharedFiles.isEmpty()) focusNote = id
         return id
     }
+
+    /** The empty note just made, which opens with the keyboard up; null once it has. */
+    @Volatile var focusNote: String? = null
 
     /** Files shared into the app, added by the next note to open. */
     @Volatile var sharedFiles: List<android.net.Uri> = emptyList()

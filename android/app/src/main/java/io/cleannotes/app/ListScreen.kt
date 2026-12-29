@@ -207,7 +207,7 @@ fun NoteList(
     val tasks = remember(all) {
         groupTasks(all.filter { it.archivedAt == null }.flatMap { it.facts.tasks }, dateKey())
     }
-    val reminderGroups = remember(all) { groupReminders(reminderItems(all), java.time.LocalDate.now()) }
+    val reminderGroups = remember(all) { groupReminders(todayItems(all), java.time.LocalDate.now()) }
     var fabOpen by remember { mutableStateOf(false) }
     var remindersSelecting by remember { mutableStateOf(false) }
     LaunchedEffect(view) { fabOpen = false }
@@ -265,7 +265,7 @@ fun NoteList(
                         onClick = { pick(key) },
                     )
                     Item("All notes", R.drawable.ic_library, "all", listFor("all", all).size)
-                    Item("Today", R.drawable.ic_calendar_days, "daily", reminderGroups.today.size + reminderGroups.scheduled.size)
+                    Item("Today", R.drawable.ic_calendar_days, "daily", reminderGroups.today.size)
                     Item("Tasks", R.drawable.ic_circle_check, "tasks", tasks.overdue.size + tasks.today.size + tasks.upcoming.size + tasks.someday.size)
                     Item("PDFs", R.drawable.ic_file_text, "pdfs")
                     Item("Pinned", R.drawable.ic_pin, "pinned", listFor("pinned", all).size)
@@ -454,7 +454,7 @@ fun NoteList(
                         translationY = (1f - arrive.value) * 24.dp.toPx()
                     }) {
                     // Searching covers every view, as on the web.
-                    if (query.isNotBlank()) SearchBody(app, all, query, onOpen, onOpenPdf)
+                    if (query.isNotBlank()) SearchBody(app, all, query, onOpen, onEditReminder, onOpenPdf)
                     else if (todayPill && app.todayView != "month") Agenda(app, all, colors, dailyDay, app.todayView == "week", onOpen, onEditReminder, onEditTask, onNewReminder, Modifier.fillMaxSize())
                     else if (view == "daily") DailyBody(app, all, colors, dailyDay, onOpen, onEditReminder, onEditTask, onRemindNote, reminderGroups) { remindersSelecting = it }
                     else if (view == "tasks") TasksBody(app, tasks, onOpen)

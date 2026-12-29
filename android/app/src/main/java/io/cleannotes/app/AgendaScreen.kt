@@ -428,11 +428,14 @@ private fun QuickAdd(app: App, add: Add, onMore: (at: String, title: String?) ->
     LaunchedEffect(Unit) { focus.requestFocus() }
     val time = add.start?.let { "%02d:%02d".format(it / 60, it % 60) }
     val at = "${add.day}T${time ?: "09:00"}"
+    val rings = LocalDateTime.parse(at).takeIf { reminder || time != null }
+    val ctx = LocalContext.current
     val submit = {
         val t = text.trim()
         if (t.isNotEmpty()) {
             if (reminder) { allowReminders(); app.scope.launch { app.newReminder(t, at, add.minutes) } }
             else app.scope.launch { app.quickAddTask(t, add.day, time, add.day, add.minutes) }
+            rings?.let { confirmReminder(ctx, it) }
             onDismiss()
         }
     }
@@ -448,6 +451,7 @@ private fun QuickAdd(app: App, add: Add, onMore: (at: String, title: String?) ->
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { submit() }),
             )
             Segments(listOf("Reminder", "To-do"), if (reminder) 0 else 1) { reminder = it == 0 }
+            if (rings != null && isPast(rings)) PastTimeWarning()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 if (reminder) TextButton({ onDismiss(); onMore(at, text.trim().ifEmpty { null }) }) { Text("More…") }
                 Spacer(Modifier.width(8.dp))

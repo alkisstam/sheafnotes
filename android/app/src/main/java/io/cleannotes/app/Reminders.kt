@@ -124,6 +124,8 @@ data class ReminderItem(
     val ref: NoteRow? = null, val todos: List<TaskRef> = emptyList(), val images: List<String> = emptyList(),
     /** Length on the Today calendar. */
     val minutes: Int = 30,
+    /** A to-do with a due date but no time; [at] is the start of its day. */
+    val allDay: Boolean = false,
 )
 
 /** Image ids of the pictures at the top level of a document. */
@@ -148,6 +150,14 @@ fun reminderItems(notes: List<NoteRow>): List<ReminderItem> {
             taskAt(t)?.let { ReminderItem(row.id + t.id, row.id, t.id, t.text, it, null, false, t.done, row.kind, row.takeIf { row.kind != "reminder" }, minutes = t.minutes ?: 30) }
         }
         listOfNotNull(own) + tasks
+    }
+}
+
+/** What Today counts and lists: every reminder, and the to-dos that have only a due date. */
+fun todayItems(notes: List<NoteRow>): List<ReminderItem> = reminderItems(notes) + notes.filter { it.trashedAt == null && it.archivedAt == null }.flatMap { row ->
+    row.facts.tasks.filter { taskAt(it) == null }.mapNotNull { t ->
+        val day = t.due?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return@mapNotNull null
+        ReminderItem(row.id + t.id, row.id, t.id, t.text, day.atStartOfDay(), null, false, t.done, row.kind, row.takeIf { row.kind != "reminder" }, allDay = true)
     }
 }
 
