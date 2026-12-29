@@ -13,6 +13,7 @@ const SLOT_PX = 24;
 const HOUR_PX = SLOT_PX * 2;
 const SLOTS = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
+const HOLD_MS = 400;
 
 type Mode = 'day' | 'week';
 type Add = { day: string; time: string | null; minutes?: number; rect: DOMRect };
@@ -63,6 +64,11 @@ export function Agenda({ notes }: { notes: Note[] }) {
   const grid = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragged = useRef(false);
+  /** A finger resting on an item: it picks the item up after HOLD_MS, unless it moves or lifts first. */
+  const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const lifted = useRef(false);
+  /** The one empty slot Tab stops at; the arrow keys move it. */
+  const [slot, setSlot] = useState(18);
   const narrow = useNarrow();
   const shown: Mode = narrow ? 'day' : mode;
   const weekStart = useMemo(firstDayOfWeek, []);
@@ -109,20 +115,59 @@ export function Agenda({ notes }: { notes: Note[] }) {
     // Only when the view changes, so ticking the clock or adding an item keeps the scroll.
   }, [shown]);
 
+  useEffect(() => {
+    const el = grid.current!;
+    // Once an item is picked up, the finger moves it instead of scrolling. React's own touch listeners are passive.
+    const still = (e: TouchEvent) => lifted.current && e.cancelable && e.preventDefault();
+    el.addEventListener('touchmove', still, { passive: false });
+    return () => {
+      el.removeEventListener('touchmove', still);
+      if (hold.current) clearTimeout(hold.current.timer);
+    };
+  }, []);
+
+  const moveSlot = (e: React.KeyboardEvent) => {
+    const by = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -SLOTS.length, ArrowRight: SLOTS.length }[e.key];
+    if (!by || !(e.target as HTMLElement).matches('.agenda-slot')) return;
+    e.preventDefault();
+    const all = [...grid.current!.querySelectorAll<HTMLElement>('.agenda-slot')];
+    all[all.indexOf(e.target as HTMLElement) + by]?.focus();
+  };
   const pointMinute = (y: number) => ((y - grid.current!.getBoundingClientRect().top) * 60) / HOUR_PX;
   const pointDay = (x: number) => {
     const rect = grid.current!.getBoundingClientRect();
     const gutter = (grid.current!.firstElementChild as HTMLElement).offsetWidth;
     return days[clamp(Math.floor(((x - rect.left - gutter) * days.length) / (rect.width - gutter)), 0, days.length - 1)];
   };
+  const letGo = () => {
+    if (hold.current) clearTimeout(hold.current.timer);
+    hold.current = null;
+    lifted.current = false;
+  };
+  const abort = () => {
+    letGo();
+    setDrag(null);
+  };
   const begin = (e: React.PointerEvent, d: Drag) => {
     if (e.button !== 0) return;
     e.stopPropagation();
+    if (e.pointerType === 'touch') {
+      letGo();
+      dragged.current = false;
+      const timer = window.setTimeout(() => {
+        hold.current = null;
+        lifted.current = true;
+        setDrag(d);
+      }, HOLD_MS);
+      hold.current = { timer, x: e.clientX, y: e.clientY };
+      return;
+    }
     e.currentTarget.setPointerCapture(e.pointerId);
     dragged.current = false;
     setDrag(d);
   };
   const follow = (e: React.PointerEvent) => {
+    if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 8) letGo();
     if (!drag) return;
     const moved = drag.moved || Math.abs(e.clientX - drag.x0) > 4 || Math.abs(e.clientY - drag.y0) > 4;
     if (!moved) return;
@@ -139,7 +184,7 @@ export function Agenda({ notes }: { notes: Note[] }) {
   };
   const finish = (e: React.PointerEvent) => {
     const d = drag;
-    setDrag(null);
+    abort();
     if (!d) return;
     // Pointer capture keeps the click from reaching the slot or item, so a plain click is handled here.
     if (!d.moved) {
@@ -163,9 +208,9 @@ export function Agenda({ notes }: { notes: Note[] }) {
       else void patchNote(r.noteId, { minutes: d.minutes });
     }
   };
-  /** A column's items, with the one being dragged shown where it would land. */
+  /** A column's items, with the one being dragged shown where it would land. Its first column keeps it too: the finger's events go there. */
   const columnItems = (d: string) => {
-    const list = (timed.get(d) ?? []).filter((r) => !(drag?.moved && drag.r?.key === r.key));
+    const list = (timed.get(d) ?? []).filter((r) => !(drag?.moved && drag.r?.key === r.key && drag.day === d));
     if (drag?.moved && drag.r && drag.day === d) {
       const at = parseKey(d);
       at.setMinutes(drag.start);
@@ -225,15 +270,13 @@ export function Agenda({ notes }: { notes: Note[] }) {
         <div className="agenda-row agenda-allday">
           <span className="agenda-gutter">All day</span>
           {days.map((d) => (
-            <div
-              key={d}
-              className="agenda-allday-cell"
-              role="button"
-              tabIndex={0}
-              aria-label={`Add to-do on ${longDate(d)}`}
-              onClick={(e) => e.target === e.currentTarget && setAdd({ day: d, time: null, rect: e.currentTarget.getBoundingClientRect() })}
-              onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && setAdd({ day: d, time: null, rect: e.currentTarget.getBoundingClientRect() })}
-            >
+            <div key={d} className="agenda-allday-cell">
+              <button
+                type="button"
+                className="agenda-allday-add"
+                aria-label={`Add to-do on ${longDate(d)}`}
+                onClick={(e) => setAdd({ day: d, time: null, rect: e.currentTarget.getBoundingClientRect() })}
+              />
               {(allDay.get(d) ?? []).map((t) => (
                 <div key={t.noteId + t.id} className="agenda-item" data-done={t.done}>
                   <label className="task-check round">
@@ -247,11 +290,11 @@ export function Agenda({ notes }: { notes: Note[] }) {
           ))}
         </div>
         <div ref={scroll} className="agenda-scroll">
-          <div ref={grid} className="agenda-row agenda-grid" data-dragging={Boolean(drag?.moved)}>
+          <div ref={grid} className="agenda-row agenda-grid" data-dragging={Boolean(drag?.moved)} onKeyDown={moveSlot}>
             <div className="agenda-gutter agenda-hours">
               {HOURS.map((h) => <span key={h} style={{ top: h * HOUR_PX }}>{h ? hourLabel(h) : ''}</span>)}
             </div>
-            {days.map((d) => (
+            {days.map((d, col) => (
               <div
                 key={d}
                 className="agenda-col"
@@ -263,14 +306,16 @@ export function Agenda({ notes }: { notes: Note[] }) {
                 }}
                 onPointerMove={follow}
                 onPointerUp={finish}
-                onPointerCancel={() => setDrag(null)}
+                onPointerCancel={abort}
               >
-                {SLOTS.map((time) => (
+                {SLOTS.map((time, row) => (
                   <button
                     key={time}
                     type="button"
                     className="agenda-slot"
                     aria-label={`Add at ${time}, ${longDate(d)}`}
+                    tabIndex={col * SLOTS.length + row === slot % (days.length * SLOTS.length) ? 0 : -1}
+                    onFocus={() => setSlot(col * SLOTS.length + row)}
                     onClick={(e) => !dragged.current && setAdd({ day: d, time, rect: e.currentTarget.getBoundingClientRect() })}
                   />
                 ))}
@@ -285,20 +330,22 @@ export function Agenda({ notes }: { notes: Note[] }) {
                     className="agenda-item agenda-event"
                     data-done={r.done}
                     data-tall={r.minutes > 30}
-                    data-active={drag?.r?.key === r.key && drag.moved}
+                    data-active={drag?.r?.key === r.key && (drag.moved || lifted.current)}
                     style={{
                       top: (minutes(r.at) * HOUR_PX) / 60,
                       height: Math.max(SLOT_PX, (r.minutes * HOUR_PX) / 60) - 2,
                       left: `${(lane / lanes) * 100}%`,
                       width: `${100 / lanes}%`,
+                      opacity: drag?.moved && drag.r?.key === r.key && drag.day !== d ? 0.4 : undefined,
                     }}
+                    onContextMenu={(e) => (hold.current || lifted.current) && e.preventDefault()}
                     onPointerDown={(e) => {
                       if ((e.target as HTMLElement).closest('.task-check')) return e.stopPropagation();
                       begin(e, { kind: 'move', r, day: d, start: minutes(r.at), minutes: r.minutes, x0: e.clientX, y0: e.clientY, moved: false });
                     }}
                     onPointerMove={follow}
                     onPointerUp={finish}
-                    onPointerCancel={() => setDrag(null)}
+                    onPointerCancel={abort}
                   >
                     <label className="task-check round">
                       <input type="checkbox" checked={r.done} aria-label={`Mark "${r.title}" ${r.done ? 'not done' : 'done'}`} onChange={() => void tickReminder(r)} />
@@ -318,7 +365,7 @@ export function Agenda({ notes }: { notes: Note[] }) {
                       onPointerDown={(e) => begin(e, { kind: 'resize', r, day: d, start: minutes(r.at), minutes: r.minutes, x0: e.clientX, y0: e.clientY, moved: false })}
                       onPointerMove={follow}
                       onPointerUp={finish}
-                      onPointerCancel={() => setDrag(null)}
+                      onPointerCancel={abort}
                     />
                   </div>
                 ))}
@@ -340,6 +387,7 @@ function AddPopover({ add, onClose }: { add: Add; onClose: () => void }) {
   const [title, setTitle] = useState('');
   const [kind, setKind] = useState<'reminder' | 'todo'>(add.time ? 'reminder' : 'todo');
   const closeRef = useRef(onClose);
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
   closeRef.current = onClose;
   // A reminder needs a time; from the all-day row it gets 09:00.
   const at = `${add.day}T${add.time ?? '09:00'}`;
@@ -356,6 +404,7 @@ function AddPopover({ add, onClose }: { add: Add; onClose: () => void }) {
     return () => {
       document.removeEventListener('pointerdown', close);
       document.removeEventListener('keydown', key);
+      if (el.contains(document.activeElement)) opener?.focus({ preventScroll: true });
     };
   }, [add]);
 
@@ -388,9 +437,9 @@ function AddPopover({ add, onClose }: { add: Add; onClose: () => void }) {
         {add.minutes && ` – ${timeLabel(new Date(+parseAt(at)! + add.minutes * 60_000))}`}
       </span>
       <input value={title} placeholder={kind === 'reminder' ? 'Reminder' : 'To-do'} aria-label="Title" onChange={(e) => setTitle(e.target.value)} />
-      <div className="agenda-add-kind" role="radiogroup" aria-label="Kind">
+      <div className="agenda-add-kind" role="group" aria-label="Kind">
         {(['reminder', 'todo'] as const).map((k) => (
-          <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}>{k === 'reminder' ? 'Reminder' : 'To-do'}</button>
+          <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{k === 'reminder' ? 'Reminder' : 'To-do'}</button>
         ))}
       </div>
       <div className="agenda-add-actions">
@@ -399,7 +448,7 @@ function AddPopover({ add, onClose }: { add: Add; onClose: () => void }) {
           className="link-btn"
           onClick={() => {
             onClose();
-            store.getState().editReminder({ at, title: title.trim() || undefined });
+            store.getState().editReminder({ at, title: title.trim() || undefined, minutes: add.minutes });
           }}
         >
           More…

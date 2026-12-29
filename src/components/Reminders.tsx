@@ -1,4 +1,4 @@
-import { Bell, CalendarDays, CircleCheck, Clock, FileText, ImagePlus, ListPlus, Pencil, Plus, Repeat, SquareCheck, Star, Trash2, X } from 'lucide-react';
+import { Bell, CalendarDays, CircleCheck, Clock, FileText, Hourglass, ImagePlus, ListPlus, Pencil, Plus, Repeat, SquareCheck, Star, Trash2, X } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { Lightbox, useObjectUrl } from '../editor/ImageBlock';
@@ -12,9 +12,12 @@ import { store, useStore, type ReminderEdit } from '../lib/store';
 import { extractTasks } from '../lib/tasks';
 import type { Note } from '../lib/types';
 import { Calendar } from './Calendar';
-import { MenuPopup, type MenuItem } from './Overlay';
+import { Menu, MenuPopup, useModal, type MenuItem } from './Overlay';
 
 export const REPEATS: [string | null, string][] = [[null, "Don't repeat"], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['yearly', 'Yearly']];
+
+const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240, 480];
+const lengthLabel = (m: number) => [m >= 60 && `${Math.floor(m / 60)} h`, m % 60 > 0 && `${m % 60} min`].filter(Boolean).join(' ');
 
 const timeLabel = (d: Date) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 export const atLabel = (d: Date) => `${dueLabel(formatAt(d).slice(0, 10))} ${timeLabel(d)}`;
@@ -132,15 +135,19 @@ export function ReminderRow({ r, active, sel: given }: { r: ReminderItem; active
         )}
         <span className="task-box" />
       </label>
-      <div className="reminder-row-main" role="button" tabIndex={0} onClick={open} onKeyDown={(e) => e.key === 'Enter' && open()}>
-        <span className="reminder-row-title">{r.title}{r.favorite && <Star size={12} className="reminder-fav" />}</span>
-        <span className="reminder-row-meta" data-late={late}>
-          {atLabel(r.at)}
-          {r.repeat && <Repeat size={11} aria-label={`Repeats ${r.repeat}`} />}
-        </span>
+      {/* The button's click, by mouse or keyboard, bubbles here; the rest of the row takes the mouse only. */}
+      <div className="reminder-row-main" onClick={open}>
+        <button type="button" className="reminder-row-open">
+          <span className="reminder-row-title">{r.title}{r.favorite && <Star size={12} className="reminder-fav" />}</span>
+          <span className="reminder-row-meta" data-late={late}>
+            {atLabel(r.at)}
+            {r.repeat && <Repeat size={11} aria-label={`Repeats ${r.repeat}`} />}
+          </span>
+        </button>
         <ReminderImages ids={r.images} />
         {r.ref && <NoteCard note={r.ref} compact />}
       </div>
+      {!sel.selecting && <span className="reminder-row-actions"><Menu label={`Actions for ${r.title}`} className="icon-btn small" items={items} /></span>}
       <MenuPopup items={items} rect={ctx} onClose={() => setCtx(null)} />
     </div>
   );
@@ -195,9 +202,9 @@ const TILES: [ReminderTab, string, React.ReactNode][] = [
 /** Today, Scheduled and Completed as three tiles; picking the shown one again hides its list. */
 export function ReminderTiles({ groups, tab, onTab }: { groups: ReminderGroups; tab: ReminderTab | null; onTab: (tab: ReminderTab | null) => void }) {
   return (
-    <div className="reminder-tiles" role="tablist">
+    <div className="reminder-tiles" role="group" aria-label="Reminders">
       {TILES.map(([key, label, icon]) => (
-        <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => onTab(tab === key ? null : key)}>
+        <button key={key} type="button" aria-pressed={tab === key} onClick={() => onTab(tab === key ? null : key)}>
           {icon}
           <strong>{groups[key].length}</strong>
           <span>{label}</span>
@@ -299,15 +306,12 @@ export function ReminderEditor({ edit, notes }: { edit: ReminderEdit; notes: Not
 /** The reminder editor as a pop-up over whatever is open. */
 export function ReminderDialog({ edit, notes }: { edit: ReminderEdit; notes: Note[] }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current!;
-    if (!d.open) d.showModal();
-    return () => d.close();
-  }, []);
+  useModal(ref);
   return (
     <dialog
       ref={ref}
       className="dialog reminder-dialog"
+      aria-label={edit.task ? 'To-do reminder' : edit.id ? 'Reminder' : 'New reminder'}
       onCancel={(e) => {
         // An image opened inside is a dialog of its own; its Escape closes only it.
         if (e.target !== e.currentTarget) return;
@@ -337,7 +341,7 @@ function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; no
       : [];
     const ref = edit.task?.noteId ?? note?.noteRef ?? edit.attach ?? null;
     const refNote = notes.find((n) => n.id === ref);
-    return { note, todo, at, todos, ref, title: note?.title ?? todo?.text ?? refNote?.title ?? edit.title ?? '' };
+    return { note, todo, at, todos, ref, minutes: note?.minutes || todo?.minutes || edit.minutes || 30, title: note?.title ?? todo?.text ?? refNote?.title ?? edit.title ?? '' };
   });
   const [title, setTitle] = useState(init.title);
   const [ref, setRef] = useState(init.ref);
@@ -347,6 +351,7 @@ function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; no
   const [day, setDay] = useState(formatAt(init.at).slice(0, 10));
   const [time, setTime] = useState(formatAt(init.at).slice(11));
   const [repeat, setRepeat] = useState<string | null>(init.note?.repeat ?? null);
+  const [length, setLength] = useState(init.minutes);
   const [favorite, setFavorite] = useState(Boolean(init.note?.favorite));
   // One picker open at a time, as on the phone.
   const [open, setOpen] = useState<'date' | 'time' | null>(null);
@@ -375,7 +380,7 @@ function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; no
   const save = () => {
     if (!title.trim()) return;
     askToNotify();
-    void saveReminder(edit, { title: title.trim(), at: `${day}T${time || '09:00'}`, repeat, favorite, noteRef: ref, todos, images });
+    void saveReminder(edit, { title: title.trim(), at: `${day}T${time || '09:00'}`, repeat, favorite, noteRef: ref, todos, images, minutes: length });
     if (onEdit) onEdit(false);
     else close();
   };
@@ -517,6 +522,12 @@ function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; no
                 }}
               />
             )}
+            <label className="reminder-option">
+              <Hourglass size={16} />
+              <select value={length} disabled={ro} aria-label="Length" onChange={(e) => setLength(Number(e.target.value))}>
+                {[...new Set([...LENGTHS, init.minutes])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{lengthLabel(m)}</option>)}
+              </select>
+            </label>
             {!isTask && (
               <label className="reminder-option">
                 <Repeat size={16} />

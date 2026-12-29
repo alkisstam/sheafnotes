@@ -66,6 +66,7 @@ export interface ReminderEdit {
   /** Prefilled "YYYY-MM-DDTHH:MM" for a new reminder. */
   at?: string;
   title?: string;
+  minutes?: number;
   task?: { noteId: string; taskId: string };
 }
 

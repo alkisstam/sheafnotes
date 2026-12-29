@@ -48,7 +48,6 @@ export const TaskItemDue = TaskItem.extend({
       label.contentEditable = 'false';
       const check = document.createElement('input');
       check.type = 'checkbox';
-      check.setAttribute('aria-label', 'Mark task complete');
       const box = document.createElement('span');
       box.className = 'task-box';
       label.append(check, box);
@@ -96,6 +95,8 @@ export const TaskItemDue = TaskItem.extend({
         li.dataset.checked = String(Boolean(node.attrs.checked));
         if (node.attrs.id) li.dataset.taskId = node.attrs.id;
         check.checked = Boolean(node.attrs.checked);
+        // The to-do's own line, without the ones nested under it.
+        check.setAttribute('aria-label', `Mark "${node.firstChild?.textContent || 'to-do'}" ${node.attrs.checked ? 'not done' : 'done'}`);
         const label = due ? dueLabel(due, today) + (node.attrs.remind ? ` ${node.attrs.remind}` : '') : '';
         dueBtn.textContent = due ? label : '+ date';
         dueBtn.setAttribute('aria-label', due ? `Due ${label}. Change date` : 'Add due date');

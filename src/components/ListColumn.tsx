@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Archive, ArchiveRestore, Bell, ArrowDownAZ, CalendarPlus, Check, Clock, Copy, Download, FolderInput, Palette, PinOff, Share2, SquareCheck, Tag, X, FileText, Image as ImageIcon, Lock, Menu as MenuIcon, Pin, Plus, RotateCcw, Search, SearchX, Trash2, ChevronDown, Columns2,
 } from 'lucide-react';
-import { memo, useMemo, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createNote, deleteForever, duplicateNote, nestNote, patchNotes, trashNotes, flushEditor, openDaily, quickAddTask, restoreNote, setTaskAttrs } from '../lib/actions';
 import { shareFormats } from '../lib/export';
 import { db } from '../lib/db';
@@ -10,7 +10,7 @@ import { noteBg } from '../lib/colors';
 import { dateKey, dueLabel, relativeTime, shortDate } from '../lib/dates';
 import { Calendar } from './Calendar';
 import { imageIdsIn, pdfIdsIn } from '../lib/doc';
-import { formatBytes } from '../lib/pdf';
+import { formatBytes } from '../lib/files';
 import { noteFileIds } from '../lib/lock';
 import { foldQuery, includesFolded, snippet, type Snippet } from '../lib/search';
 import { store, useStore, type SortKey } from '../lib/store';
@@ -142,6 +142,27 @@ const NoteRow = memo(function NoteRow({ note, active, notebook, hit, index, acti
     </div>
   );
 });
+
+const PAGE = 100;
+
+/** The first rows, then more as the end of the list comes near, so thousands of notes stay quick. */
+function Paged<T>({ items, row }: { items: T[]; row: (item: T, i: number) => ReactNode }) {
+  const [limit, setLimit] = useState(PAGE);
+  const end = useRef<HTMLDivElement>(null);
+  const more = items.length > limit;
+  useEffect(() => {
+    if (!more) return;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setLimit(limit + PAGE), { root: end.current!.closest('.list-scroll'), rootMargin: '1000px' });
+    io.observe(end.current!);
+    return () => io.disconnect();
+  }, [more, limit]);
+  return (
+    <>
+      {items.slice(0, limit).map(row)}
+      {more && <div ref={end} />}
+    </>
+  );
+}
 
 function Empty({ icon, title, body, action }: { icon?: ReactNode; title: string; body?: string; action?: ReactNode }) {
   return (
@@ -385,7 +406,7 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
   }, [view, live, notes, sort, dailyDate]);
 
   const rows = useMemo(() => {
-    if (!['all', 'notebook', 'tag'].includes(view.type)) return listed.map((note) => ({ note, depth: 0, hasKids: false, rails: undefined }));
+    if (!['all', 'notebook', 'tag'].includes(view.type)) return listed.map((note) => ({ note, depth: 0, hasKids: false, rails: undefined as string[] | undefined }));
     const byId = new Map(notes.map((n) => [n.id, n]));
     return nestNotes(listed, collapsedNotes).map((row) => {
       const rails: string[] = [];
@@ -454,7 +475,7 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
     body = hits.length ? (
       <div className="list-scroll">
         <p className="list-count">{hits.length} {hits.length === 1 ? 'result' : 'results'}</p>
-        {hits.map((h, i) =>
+        <Paged items={hits} row={(h, i) =>
           h.note ? (
             <NoteRow
               key={h.note.id}
@@ -481,8 +502,8 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
                 <span className="note-row-meta"><span>{h.owner ? `In ${h.owner.title || 'Untitled'}` : 'Not in any note'}</span></span>
               </button>
             </div>
-          ),
-        )}
+          )
+        } />
       </div>
     ) : (
       <Empty icon={<SearchX size={22} />} title="Nothing found" body={`No notes or PDFs contain "${query.trim()}".`} />
@@ -533,7 +554,7 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
           </div>
         ) : listed.length || dayReminders.length ? (
           <div className="list-scroll">
-            {rows.map(({ note: n, depth, hasKids, rails }, i) => (
+            <Paged key={JSON.stringify(view)} items={rows} row={({ note: n, depth, hasKids, rails }, i) => (
               <NoteRow
                 key={n.id}
                 note={n}
@@ -576,7 +597,7 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
                   ) : undefined
                 }
               />
-            ))}
+            )} />
             {dayReminders.length > 0 && (
               <>
                 <p className="list-count day-reminders">Reminders</p>

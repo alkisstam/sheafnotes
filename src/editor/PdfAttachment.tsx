@@ -3,7 +3,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tip
 import { useLiveQuery } from 'dexie-react-hooks';
 import { FileText, Lock } from 'lucide-react';
 import { db } from '../lib/db';
-import { formatBytes } from '../lib/pdf';
+import { formatBytes } from '../lib/files';
 import { useStore } from '../lib/store';
 
 function PdfCard({ node, selected }: NodeViewProps) {

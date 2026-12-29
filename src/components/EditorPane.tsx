@@ -1,7 +1,7 @@
 import {
   Archive, ArchiveRestore, ArrowLeft, Bell, ArrowRight, BookOpen, CalendarDays, ChevronLeft, ChevronRight, Copy, CornerLeftUp, Download, Lock, LockOpen, PanelTop, Palette, Feather, FilePlus, FileSymlink, Redo2, Undo2, Maximize2, Minimize2, Pin, PinOff, Plus, RotateCcw, Share2, Trash2, X,
 } from 'lucide-react';
-import { lazy, Component, Fragment, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Component, Fragment, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createNote, createSubNote, deleteForever, duplicateNote, editTags, journalEdit, openDaily, patchNote, remindNote, restoreNote, trashNote } from '../lib/actions';
 import { addDays, dateKey, fullDate, fullDateTime, relativeTime } from '../lib/dates';
 import { linkToNote, NoteEditor } from '../editor/NoteEditor';
@@ -78,6 +78,7 @@ function TagInput({ note, allTags }: { note: Note; allTags: string[] }) {
   const [value, setValue] = useState('');
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
+  const listId = useId();
   const norm = normalizeTag(value);
   const options = useMemo(
     () => (value.trim() ? allTags.filter((t) => t.includes(norm) && !note.tags.includes(t)).slice(0, 7) : []),
@@ -110,6 +111,9 @@ function TagInput({ note, allTags }: { note: Note; allTags: string[] }) {
           aria-label="Add tag"
           role="combobox"
           aria-expanded={open && options.length > 0}
+          aria-autocomplete="list"
+          aria-controls={open && options.length > 0 ? listId : undefined}
+          aria-activedescendant={open && options[index] ? listId + index : undefined}
           onChange={(e) => {
             setValue(e.target.value);
             setIndex(0);
@@ -139,9 +143,9 @@ function TagInput({ note, allTags }: { note: Note; allTags: string[] }) {
           }}
         />
         {open && options.length > 0 && (
-          <div className="tags-options" role="listbox">
+          <div className="tags-options" role="listbox" id={listId} aria-label="Tags">
             {options.map((o, i) => (
-              <button key={o} type="button" role="option" aria-selected={i === index} data-active={i === index} onMouseDown={(e) => { e.preventDefault(); add(o); }}>
+              <button key={o} id={listId + i} type="button" role="option" tabIndex={-1} aria-selected={i === index} data-active={i === index} onMouseDown={(e) => { e.preventDefault(); add(o); }}>
                 {o}
               </button>
             ))}

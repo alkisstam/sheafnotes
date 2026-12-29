@@ -12,7 +12,7 @@ import { createRoot } from 'react-dom/client';
 import { flushEditor, patchNote, setJournalOff } from './lib/actions';
 import { db, uid, writeListeners } from './lib/db';
 import { imageIdsIn, pdfIdsIn } from './lib/doc';
-import { blobSaver } from './lib/pdf';
+import { blobSaver } from './lib/files';
 import { noteBg, noteTone } from './lib/colors';
 import { fullDate, fullDateTime } from './lib/dates';
 import { exportHost, exportNotes, type ExportFormat } from './lib/export';

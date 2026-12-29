@@ -43,7 +43,7 @@ export function sanitizeStyle(raw: unknown): TableLook | null {
 }
 
 const fillCss = (fill: string) =>
-  fill.startsWith('#') ? `light-dark(${fill}, color-mix(in srgb, ${fill} 35%, #1c1a17))` : noteBg(fill)!;
+  fill.startsWith('#') ? `light-dark(${fill}, color-mix(in srgb, ${fill} 35%, var(--paper, #111829)))` : noteBg(fill)!;
 
 const inkCss = (ink: string) => {
   if (ink.startsWith('#')) return `light-dark(${ink}, color-mix(in srgb, ${ink} 55%, white))`;

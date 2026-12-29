@@ -4,8 +4,9 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tip
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AlignEndVertical, AlignStartVertical, Download, ImageOff, Maximize2, Rows2, Trash2, Type, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useModal } from '../components/Overlay';
 import { db } from '../lib/db';
-import { saveBlob } from '../lib/pdf';
+import { saveBlob } from '../lib/files';
 import { store } from '../lib/store';
 import type { NoteImage } from '../lib/types';
 
@@ -45,6 +46,7 @@ export function Lightbox({ src, alt, close }: { src: string; alt: string; close:
   const img = useRef<HTMLImageElement>(null);
   const view = useRef({ s: 1, x: 0, y: 0 });
   const closing = useRef<number | undefined>(undefined);
+  useModal(ref);
 
   /** Scales to `to`, keeping the screen point (px, py) where it is. */
   const zoomAt = (to: number, px: number, py: number) => {
@@ -63,7 +65,6 @@ export function Lightbox({ src, alt, close }: { src: string; alt: string; close:
 
   useEffect(() => {
     const d = ref.current!;
-    if (!d.open) d.showModal();
     viewerHooks.onChange?.(true);
     viewerHooks.close = close;
     const wheel = (e: WheelEvent) => {
@@ -75,7 +76,6 @@ export function Lightbox({ src, alt, close }: { src: string; alt: string; close:
     return () => {
       d.removeEventListener('wheel', wheel);
       clearTimeout(closing.current);
-      d.close();
       viewerHooks.close = null;
       viewerHooks.onChange?.(false);
     };
@@ -114,6 +114,7 @@ export function Lightbox({ src, alt, close }: { src: string; alt: string; close:
     <dialog
       ref={ref}
       className="lightbox"
+      aria-label={alt || 'Image'}
       contentEditable={false}
       onCancel={(e) => {
         e.preventDefault();

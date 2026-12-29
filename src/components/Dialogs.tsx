@@ -1,12 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Bell, BellOff, Download, FileClock, Lock, LockKeyhole, FolderPlus, HardDrive, Laptop, Moon, QrCode, RefreshCw, Sun, Upload, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { autoBackupEncrypted, autoBackupSupported, chooseBackupFile, exportBackup, importBackup, NeedsPassword, setAutoBackupPassword, stopAutoBackup } from '../lib/backup';
 import { WrongPassword } from '../lib/crypto';
 import { askToUnlock, changePassword, LOCK_AFTER_DEFAULT, localVault, lockNow, setLockAfter } from '../lib/lock';
 import { relativeTime } from '../lib/dates';
 import { db } from '../lib/db';
-import { formatBytes } from '../lib/pdf';
+import { formatBytes } from '../lib/files';
 import { purgeDays } from '../lib/notify';
 import { foldQuery } from '../lib/search';
 import { store, useStore, type DialogState, type ThemePref } from '../lib/store';
@@ -15,6 +15,7 @@ import { changeTags, createNotebook, patchNotes } from '../lib/actions';
 import { HUES, noteBg, PALETTES } from '../lib/colors';
 import { EXPORT_FORMATS, exportNotes, shareFormats, type ExportMode } from '../lib/export';
 import { normalizeTag } from '../lib/tags';
+import { useModal } from './Overlay';
 
 export const THEMES: { id: ThemePref; label: string; icon: typeof Sun }[] = [
   { id: 'system', label: 'System', icon: Laptop },
@@ -24,15 +25,13 @@ export const THEMES: { id: ThemePref; label: string; icon: typeof Sun }[] = [
 
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current!;
-    if (!d.open) d.showModal();
-    return () => d.close();
-  }, []);
+  const id = useId();
+  useModal(ref);
   return (
     <dialog
       ref={ref}
       className="dialog"
+      aria-labelledby={id}
       data-wide={wide}
       onCancel={(e) => {
         e.preventDefault();
@@ -44,7 +43,7 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
     >
       <div className="dialog-body">
         <header>
-          <h2>{title}</h2>
+          <h2 id={id}>{title}</h2>
           <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><X size={16} /></button>
         </header>
         {children}
@@ -67,7 +66,7 @@ function Prompt({ dialog, close }: { dialog: Extract<DialogState, { kind: 'promp
       >
         <label className="field">
           <span>{dialog.label}</span>
-          <input autoFocus value={value} onChange={(e) => setValue(e.target.value)} onFocus={(e) => e.target.select()} />
+          <input data-focus value={value} onChange={(e) => setValue(e.target.value)} onFocus={(e) => e.target.select()} />
         </label>
         {dialog.hint && <p className="dialog-hint">{dialog.hint}</p>}
         <footer>
@@ -110,12 +109,12 @@ function PasswordDialog({ dialog, close }: { dialog: Extract<DialogState, { kind
         {dialog.current && (
           <label className="field">
             <span>Current password</span>
-            <input type="password" autoFocus autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+            <input type="password" data-focus autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
           </label>
         )}
         <label className="field">
           <span>{dialog.current ? 'New password' : 'Password'}</span>
-          <input type="password" autoFocus={!dialog.current} autoComplete={dialog.repeat ? 'new-password' : 'current-password'} value={pw} onChange={(e) => setPw(e.target.value)} />
+          <input type="password" data-focus autoComplete={dialog.repeat ? 'new-password' : 'current-password'} value={pw} onChange={(e) => setPw(e.target.value)} />
         </label>
         {dialog.repeat && (
           <label className="field">
@@ -403,9 +402,9 @@ function Settings({ close }: { close: () => void }) {
     <Modal title="Settings" onClose={close} wide>
       <section className="settings-section">
         <h3>Appearance</h3>
-        <div className="segmented" role="radiogroup" aria-label="Theme">
+        <div className="segmented" role="group" aria-label="Theme">
           {THEMES.map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" role="radio" aria-checked={theme === id} onClick={() => setTheme(id)}>
+            <button key={id} type="button" aria-pressed={theme === id} onClick={() => setTheme(id)}>
               <Icon size={14} /> {label}
             </button>
           ))}
@@ -810,7 +809,7 @@ export function Dialogs() {
         </div>
       )}
       <footer>
-        <button type="button" className="btn" onClick={close} autoFocus>Cancel</button>
+        <button type="button" className="btn" onClick={close} data-focus>Cancel</button>
         <button
           type="button"
           className={dialog.danger ? 'btn danger' : 'btn primary'}
@@ -830,25 +829,38 @@ export function Dialogs() {
 export function ToastHost() {
   const toast = useStore((s) => s.toast);
   const dismiss = useStore((s) => s.dismissToast);
+  const [held, setHeld] = useState(false);
   useEffect(() => {
-    if (!toast || toast.sticky) return;
+    if (!toast) setHeld(false);
+    if (!toast || toast.sticky || held) return;
     const t = setTimeout(dismiss, toast.action ? 6000 : 3800);
     return () => clearTimeout(t);
-  }, [toast, dismiss]);
-  if (!toast) return null;
+  }, [toast, dismiss, held]);
   return (
-    <div className="toast" role="status" key={toast.id}>
-      <span>{toast.message}</span>
-      {toast.action && (
-        <button
-          type="button"
-          onClick={() => {
-            toast.action!.run();
-            dismiss();
-          }}
+    // Always present, so screen readers announce what appears in it.
+    <div className="toast-host" role="status">
+      {toast && (
+        <div
+          className="toast"
+          key={toast.id}
+          onMouseEnter={() => setHeld(true)}
+          onMouseLeave={() => setHeld(false)}
+          onFocus={() => setHeld(true)}
+          onBlur={() => setHeld(false)}
         >
-          {toast.action.label}
-        </button>
+          <span>{toast.message}</span>
+          {toast.action && (
+            <button
+              type="button"
+              onClick={() => {
+                toast.action!.run();
+                dismiss();
+              }}
+            >
+              {toast.action.label}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

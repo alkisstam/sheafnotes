@@ -6,7 +6,8 @@ import { TextLayer, type PDFDocumentProxy, type PDFPageProxy, type RenderTask } 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { db } from '../lib/db';
-import { isPasswordError, loadPdf, pageText, saveBlob } from '../lib/pdf';
+import { saveBlob } from '../lib/files';
+import { isPasswordError, loadPdf, pageText } from '../lib/pdf';
 import { findRanges } from '../lib/search';
 import { useStore, type PdfTarget } from '../lib/store';
 

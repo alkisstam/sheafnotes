@@ -2,7 +2,7 @@ import { collectOrphanFiles, flushEditor } from './actions';
 import { decryptBlob, deriveKey, encryptBlob, isEncryptedBackup, newBackupHeader, random, readBackupHeader, unb64, WrongPassword } from './crypto';
 import { db, getMeta, setMeta } from './db';
 import { dateKey } from './dates';
-import { saveBlob } from './pdf';
+import { saveBlob } from './files';
 import { store } from './store';
 import type { Note, NoteImage, Notebook, PdfBlob, PdfFile, Tombstone } from './types';
 

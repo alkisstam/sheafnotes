@@ -21,7 +21,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from 'react-dom';
 import { flushEditor, journalEdit, registerFlusher, saveContent } from '../lib/actions';
 import { importImage, looksLikeImage } from '../lib/images';
-import { importPdf, looksLikePdf } from '../lib/pdf';
+import { looksLikePdf } from '../lib/files';
 import { Menu, MenuPopup } from '../components/Overlay';
 import { store, useStore } from '../lib/store';
 import type { Note } from '../lib/types';
@@ -170,6 +170,7 @@ async function insertFiles(editor: Editor, files: File[], dropAt?: number) {
     try {
       let node;
       if (looksLikePdf(file)) {
+        const { importPdf } = await import('../lib/pdf');
         const meta = await importPdf(file);
         node = { type: 'pdfAttachment', attrs: { fileId: meta.id, name: meta.name } };
       } else {
@@ -310,7 +311,7 @@ interface SlashState {
   command: (item: SlashItem) => void;
 }
 
-function SlashMenu({ state, index, onHover }: { state: SlashState; index: number; onHover: (i: number) => void }) {
+function SlashMenu({ editor, state, index, onHover }: { editor: Editor; state: SlashState; index: number; onHover: (i: number) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: 0, top: 0 });
 
@@ -328,9 +329,21 @@ function SlashMenu({ state, index, onHover }: { state: SlashState; index: number
     ref.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [index]);
 
+  // Focus stays in the note, so it has to name the highlighted block for screen readers.
+  const count = state.items.length;
+  useEffect(() => {
+    const dom = editor.view.dom;
+    dom.setAttribute('aria-controls', 'slash-menu');
+    if (index < count) dom.setAttribute('aria-activedescendant', `slash-${index}`);
+    return () => {
+      dom.removeAttribute('aria-controls');
+      dom.removeAttribute('aria-activedescendant');
+    };
+  }, [editor, index, count]);
+
   let group = '';
   return createPortal(
-    <div ref={ref} className="slash-menu" style={pos} role="listbox" aria-label="Insert block">
+    <div ref={ref} id="slash-menu" className="slash-menu" style={pos} role="listbox" aria-label="Insert block">
       {state.items.length === 0 && <div className="slash-empty">No matching block</div>}
       {state.items.map((item, i) => {
         const head = item.group !== group ? item.group : null;
@@ -339,8 +352,10 @@ function SlashMenu({ state, index, onHover }: { state: SlashState; index: number
           <div key={item.id}>
             {head && <div className="slash-group">{head}</div>}
             <button
+              id={`slash-${i}`}
               type="button"
               role="option"
+              tabIndex={-1}
               aria-selected={i === index}
               data-active={i === index}
               onMouseEnter={() => onHover(i)}
@@ -1307,7 +1322,7 @@ export function NoteEditor({ note, readOnly, editorRef, onTransaction }: Props) 
           }}
         />
       )}
-      {slash && <SlashMenu state={slash} index={slashIndex} onHover={setSlashIndex} />}
+      {slash && <SlashMenu editor={editor} state={slash} index={slashIndex} onHover={setSlashIndex} />}
       {due && <DuePopover state={due} onClose={() => setDue(null)} />}
     </>
   );

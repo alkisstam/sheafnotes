@@ -369,7 +369,7 @@ export async function saveReminder(edit: ReminderEdit, r: { title: string; at: s
     const note = await db.notes.get(noteId);
     if (!note) return;
     const [day, time] = r.at.split('T');
-    let content = patchTask(note.content, taskId, { due: day, remind: time });
+    let content = patchTask(note.content, taskId, { due: day, remind: time, ...(r.minutes && { minutes: r.minutes }) });
     if (extractTasks(note).find((t) => t.id === taskId)?.text !== r.title) content = renameTask(content, taskId, r.title);
     await db.notes.update(noteId, { content, text: docText(content), writer: `tasks:${uid()}`, updatedAt: Date.now() });
     return;

@@ -1,5 +1,5 @@
 import { MoreHorizontal } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
 export interface MenuItem {
@@ -9,6 +9,22 @@ export interface MenuItem {
   checked?: boolean;
   disabled?: boolean;
   run: () => void;
+}
+
+/** Shows the dialog while mounted, then gives focus back to whatever opened it. */
+export function useModal(ref: RefObject<HTMLDialogElement | null>) {
+  useEffect(() => {
+    const d = ref.current!;
+    const opener = document.activeElement as HTMLElement | null;
+    if (!d.open) d.showModal();
+    // autoFocus runs while the dialog is still hidden, so the field to start in is marked instead.
+    d.querySelector<HTMLElement>('[data-focus]')?.focus();
+    return () => {
+      d.close();
+      // On a touch screen, focusing the note would bring the keyboard up.
+      if (!(opener?.isContentEditable && matchMedia('(pointer: coarse)').matches)) opener?.focus({ preventScroll: true });
+    };
+  }, []);
 }
 
 /** A small action menu that opens from a button and stays inside the viewport. */
@@ -37,10 +53,7 @@ export function Menu({ items, label, trigger, className }: { items: MenuItem[]; 
         items={items}
         rect={rect}
         anchor={btn.current}
-        onClose={(refocus) => {
-          setRect(null);
-          if (refocus) btn.current?.focus();
-        }}
+        onClose={() => setRect(null)}
       />
     </>
   );
@@ -49,11 +62,16 @@ export function Menu({ items, label, trigger, className }: { items: MenuItem[]; 
 /** The menu itself, placed below `rect` (or above when there is no room). Also used for right-click menus. */
 /** `keepFocus` leaves focus (and the selection) where it was, for menus that act on a text field. */
 /** `tools` are icon-only actions shown as a row above the items. */
-export function MenuPopup({ items, tools, rect, anchor, keepFocus, onClose }: { items: MenuItem[]; tools?: MenuItem[]; rect: DOMRect | null; anchor?: HTMLElement | null; keepFocus?: boolean; onClose: (refocus?: boolean) => void }) {
+export function MenuPopup({ items, tools, rect, anchor, keepFocus, onClose }: { items: MenuItem[]; tools?: MenuItem[]; rect: DOMRect | null; anchor?: HTMLElement | null; keepFocus?: boolean; onClose: () => void }) {
   const pop = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const opener = useRef<HTMLElement | null>(null);
+  const closeAndRefocus = () => {
+    if (!keepFocus) opener.current?.focus({ preventScroll: true });
+    closeRef.current();
+  };
 
   useEffect(() => {
     if (!rect) {
@@ -61,19 +79,19 @@ export function MenuPopup({ items, tools, rect, anchor, keepFocus, onClose }: { 
       return;
     }
     const el = pop.current!;
+    opener.current = anchor ?? (document.activeElement as HTMLElement | null);
     const left = Math.max(8, Math.min(rect.left, innerWidth - el.offsetWidth - 8));
     const below = rect.bottom + 4;
     const top = below + el.offsetHeight > innerHeight - 8 ? Math.max(8, rect.top - el.offsetHeight - 4) : below;
     setPos({ left, top });
-    if (!keepFocus) el.querySelector('button')?.focus();
     const close = (e: Event) => {
       if (!el.contains(e.target as Node) && !anchor?.contains(e.target as Node)) closeRef.current();
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeRef.current(true);
+      if (e.key === 'Escape' || (e.key === 'Tab' && !keepFocus)) closeAndRefocus();
       if (!keepFocus && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
         e.preventDefault();
-        const all = [...el.querySelectorAll('button')];
+        const all = [...el.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
         const i = all.indexOf(document.activeElement as HTMLButtonElement);
         all[(i + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus();
       }
@@ -85,6 +103,11 @@ export function MenuPopup({ items, tools, rect, anchor, keepFocus, onClose }: { 
       document.removeEventListener('keydown', key);
     };
   }, [rect, anchor, keepFocus]);
+
+  // Focus once placed; a hidden element cannot take focus.
+  useEffect(() => {
+    if (pos && !keepFocus) pop.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
+  }, [pos, keepFocus]);
 
   return (
     rect &&
@@ -103,7 +126,7 @@ export function MenuPopup({ items, tools, rect, anchor, keepFocus, onClose }: { 
                 onMouseDown={keepFocus ? (e) => e.preventDefault() : undefined}
                 onClick={(e) => {
                   e.stopPropagation();
-                  onClose();
+                  closeAndRefocus();
                   item.run();
                 }}
               >
@@ -123,7 +146,7 @@ export function MenuPopup({ items, tools, rect, anchor, keepFocus, onClose }: { 
             onMouseDown={keepFocus ? (e) => e.preventDefault() : undefined}
             onClick={(e) => {
               e.stopPropagation();
-              onClose();
+              closeAndRefocus();
               item.run();
             }}
           >

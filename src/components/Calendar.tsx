@@ -31,7 +31,7 @@ export function Calendar({ selected, marked, onPick }: { selected: string; marke
         <button type="button" className="link-btn" onClick={() => onPick(today)}>Today</button>
         <button type="button" className="icon-btn small" aria-label="Next month" onClick={() => shift(1)}><ChevronRight size={14} /></button>
       </div>
-      <div className="calendar-grid" role="grid" aria-label={monthName}>
+      <div className="calendar-grid" role="group" aria-label={monthName}>
         {heads.map((h, i) => <span key={i} className="calendar-dow" aria-hidden>{h}</span>)}
         {grid.map((key) => (
           <button

@@ -2,7 +2,7 @@ import { flushEditor } from './actions';
 import { toBase64 } from './backup';
 import { db } from './db';
 import { askToUnlock, decryptNote, isOpenable } from './lock';
-import { saveBlob } from './pdf';
+import { saveBlob } from './files';
 import { store } from './store';
 import type { Note } from './types';
 

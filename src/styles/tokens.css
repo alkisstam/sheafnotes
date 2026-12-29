@@ -52,7 +52,7 @@
   --ink-3: #515972;
   /* Secondary text on a colored note, as a share of --ink. */
   --tint-ink-2: 94%;
-  --tint-ink-3: 88%;
+  --tint-ink-3: 93%;
   --faded: 1;
   --line: rgb(21 26 46 / 0.1);
   --line-strong: rgb(21 26 46 / 0.22);

@@ -42,6 +42,9 @@
 .task-due { position: relative; flex: none; margin-top: 0.3em; display: inline-flex; height: 21px; visibility: hidden; }
 .task-due[data-set='true'], li[data-type='taskItem']:hover > .task-due, .task-due:focus-within { visibility: visible; }
 .task-due button { height: 21px; padding: 0 7px; border-radius: var(--radius-pill); font: 400 var(--text-2xs) var(--font-mono); color: var(--ink-3); white-space: nowrap; background: none; }
+.task-due button { position: relative; }
+.task-due button::before { content: ''; position: absolute; inset: -2px 0; }
+@media (hover: none) { .task-due button::before { inset: -6px -2px; } }
 .task-due[data-set='true'] button { background: var(--tint-soft, var(--hover)); color: var(--ink-2); }
 .task-due button:hover { background: var(--active); color: var(--ink); }
 .task-due[data-late='true'] button { background: var(--danger-soft); color: var(--danger); font-weight: 600; }
@@ -147,8 +150,8 @@ body:has(.table-style, .table-selection) .prose .selectedCell::after { display: 
   float: left; height: 0; pointer-events: none;
   color: var(--ink-3); opacity: 0;
 }
-.prose .has-focus.is-empty::before, .prose.is-empty-doc p::before { opacity: 0.8; }
-.prose > .is-editor-empty:first-child::before { opacity: 0.8; }
+.prose .has-focus.is-empty::before, .prose.is-empty-doc p::before { opacity: 1; }
+.prose > .is-editor-empty:first-child::before { opacity: 1; }
 .ProseMirror-selectednode .pdf-card { box-shadow: 0 0 0 2px var(--accent); }
 .ProseMirror-gapcursor::after { border-top-color: var(--ink); }
 
@@ -180,14 +183,14 @@ body:has(.table-style, .table-selection) .prose .selectedCell::after { display: 
   box-shadow: var(--shadow);
   animation: rise 0.12s var(--ease);
 }
-.slash-group { padding: var(--space-4) 9px 3px; font-size: 11px; font-weight: 600; color: var(--ink-3); }
+.slash-group { padding: var(--space-4) 9px 3px; font-size: var(--text-2xs); font-weight: 600; color: var(--ink-3); }
 .slash-menu button {
   width: 100%; min-height: 31px; padding: 0 9px;
   display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-6);
   border-radius: var(--radius-sm); text-align: left; line-height: 31px;
 }
 .slash-menu button span { font-weight: 500; white-space: nowrap; }
-.slash-menu small { font-size: 11.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slash-menu small { font-size: var(--text-xs); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slash-menu button[data-active='true'] { background: var(--accent-soft); }
 .slash-menu button[data-active='true'] span { color: var(--accent); }
 .slash-empty { padding: var(--space-4) 9px; color: var(--ink-3); }
@@ -208,7 +211,7 @@ body[data-edit-menu] .format-menu { visibility: hidden; }
 .format-menu.link-hint > button { width: auto; padding: 0 var(--space-4); opacity: 1; }
 .format-sep { width: 1px; height: 16px; margin: 0 3px; background: var(--paper); opacity: 0.2; }
 .format-link { display: flex; align-items: center; gap: 1px; }
-.format-link input { width: 220px; height: 28px; padding: 0 7px; background: none; border: 0; color: inherit; font-size: 13px; }
+.format-link input { width: 220px; height: 28px; padding: 0 7px; background: none; border: 0; color: inherit; font-size: var(--text-base); }
 .format-link input::placeholder { color: inherit; opacity: 0.6; }
 .format-link input:focus-visible { outline: none; }
 
@@ -236,7 +239,7 @@ body[data-edit-menu] .format-menu { visibility: hidden; }
 .image-tools button { width: 27px; height: 27px; display: grid; place-items: center; border-radius: var(--radius-sm); opacity: 0.82; }
 .image-tools button:hover { opacity: 1; background: color-mix(in srgb, var(--paper) 16%, transparent); }
 .image-tools button[aria-pressed='true'], .image-tools button[data-active='true'] { opacity: 1; background: var(--accent); color: var(--accent-ink); }
-.image-size { font: 500 11px var(--font-mono); }
+.image-size { font: 500 var(--text-2xs) var(--font-mono); }
 .image-handle {
   position: absolute; right: -7px; top: 50%; width: 10px; height: 44px; margin-top: -22px;
   background: var(--accent); border: 2px solid var(--paper); border-radius: var(--radius-sm);
