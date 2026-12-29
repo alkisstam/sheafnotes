@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Bell, BellOff, Download, FileClock, Lock, LockKeyhole, FolderPlus, HardDrive, Laptop, Moon, QrCode, RefreshCw, Sun, Upload, X } from 'lucide-react';
+import { Bell, BellOff, Download, FileClock, Lock, LockKeyhole, FolderPlus, Laptop, Moon, QrCode, RefreshCw, Sun, Upload, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { autoBackupEncrypted, autoBackupSupported, chooseBackupFile, exportBackup, importBackup, NeedsPassword, setAutoBackupPassword, stopAutoBackup } from '../lib/backup';
 import { WrongPassword } from '../lib/crypto';
@@ -209,6 +209,15 @@ const SHORTCUTS: [string, string][] = [
   ['Ctrl click', 'Open a link'],
 ];
 
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="settings-section">
+      <h3>{title}</h3>
+      <div>{children}</div>
+    </section>
+  );
+}
+
 /** Reminders only fire while the app runs, so this says where, and on desktop lets it keep running. */
 function RemindersSettings() {
   const [perm, setPerm] = useState(() => ('Notification' in window ? Notification.permission : 'denied'));
@@ -222,30 +231,35 @@ function RemindersSettings() {
     void window.desktop!.setPrefs(p);
   };
   return (
-    <section className="settings-section">
-      <h3>Reminders</h3>
+    <Section title="Reminders">
       {window.desktop ? (
         <>
           <p>Reminders show while Sheaf Notes is running.</p>
           {prefs && (
-            <div className="settings-checks">
-              <label><input type="checkbox" checked={prefs.background} onChange={(e) => change({ background: e.target.checked })} /> Keep running in the tray when the window is closed</label>
-              <label><input type="checkbox" checked={prefs.autostart} onChange={(e) => change({ autostart: e.target.checked })} /> Start at login, in the tray</label>
-            </div>
+            <>
+              <label className="setting">
+                <span>Keep running in the tray when the window is closed</span>
+                <input type="checkbox" checked={prefs.background} onChange={(e) => change({ background: e.target.checked })} />
+              </label>
+              <label className="setting">
+                <span>Start at login, in the tray</span>
+                <input type="checkbox" checked={prefs.autostart} onChange={(e) => change({ autostart: e.target.checked })} />
+              </label>
+            </>
           )}
         </>
       ) : (
         <>
-          <p>Reminders show while Sheaf Notes is open in a tab or as an installed app. The phone app reminds you even when it is closed.</p>
-          {perm === 'default' && (
-            <div className="settings-row">
+          <div className="setting">
+            <p>Reminders show while Sheaf Notes is open in a tab or as an installed app. The phone app reminds you even when it is closed.</p>
+            {perm === 'default' && (
               <button type="button" className="btn" onClick={() => void Notification.requestPermission().then(setPerm)}><Bell size={14} /> Allow notifications</button>
-            </div>
-          )}
+            )}
+          </div>
           {perm === 'denied' && <p className="settings-stat"><BellOff size={14} /><span>Notifications are blocked. Allow them in the browser's site settings.</span></p>}
         </>
       )}
-      <label className="settings-inline">
+      <label className="setting">
         <span>Delete completed reminders</span>
         <select
           value={purge}
@@ -265,7 +279,7 @@ function RemindersSettings() {
           <option value={30}>After 30 days</option>
         </select>
       </label>
-    </section>
+    </Section>
   );
 }
 
@@ -400,151 +414,22 @@ function Settings({ close }: { close: () => void }) {
 
   return (
     <Modal title="Settings" onClose={close} wide>
-      <section className="settings-section">
-        <h3>Appearance</h3>
-        <div className="segmented" role="group" aria-label="Theme">
-          {THEMES.map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" aria-pressed={theme === id} onClick={() => setTheme(id)}>
-              <Icon size={14} /> {label}
-            </button>
-          ))}
+      <Section title="Appearance">
+        <div className="setting">
+          <span>Theme</span>
+          <div className="segmented" role="group" aria-label="Theme">
+            {THEMES.map(({ id, label, icon: Icon }) => (
+              <button key={id} type="button" aria-pressed={theme === id} onClick={() => setTheme(id)}>
+                <Icon size={14} /> {label}
+              </button>
+            ))}
+          </div>
         </div>
-      </section>
+      </Section>
 
       <RemindersSettings />
 
-      <section className="settings-section">
-        <h3>Your data</h3>
-        <p>
-          Everything stays in this browser. Clearing site data removes it, so keep a backup.
-        </p>
-        <p className="settings-stat">
-          <HardDrive size={14} />
-          <span>
-            {counts ? `${counts.notes} ${counts.notes === 1 ? 'note' : 'notes'}, ${counts.files} ${counts.files === 1 ? 'PDF' : 'PDFs'}, ${counts.images} ${counts.images === 1 ? 'image' : 'images'}` : '…'}
-            {usage ? `. ${usage}.` : ''}
-            {persisted === true ? ' Protected from automatic cleanup.' : ''}
-          </span>
-        </p>
-        <div className="settings-row">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => void exportBackup().catch(() => showToast({ message: 'The backup could not be created.' }))}
-          >
-            <Download size={14} /> Export backup
-          </button>
-          <button type="button" className="btn" onClick={exportEncrypted}>
-            <LockKeyhole size={14} /> Export encrypted
-          </button>
-          <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
-            <Upload size={14} /> Restore backup
-          </button>
-          {persisted === false && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => void navigator.storage.persist().then((ok) => {
-                setPersisted(ok);
-                showToast({ message: ok ? 'Storage is now protected.' : 'The browser declined. Installing the app usually helps.' });
-              })}
-            >
-              Protect storage
-            </button>
-          )}
-          <input
-            ref={fileRef}
-            hidden
-            type="file"
-            accept="application/json,.json,.sheafenc"
-            aria-label="Backup file"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file) void restore(file);
-            }}
-          />
-        </div>
-        <p className="dialog-hint">Restoring merges with what is here. If a note exists in both, the newer copy wins. Encrypted backups use AES-256 with a key made from your password; without the password they cannot be restored.</p>
-        {autoBackupSupported && (
-          <>
-            <p className="settings-stat">
-              <FileClock size={14} />
-              <span>
-                {autoBackup
-                  ? `Auto-backup to ${autoBackup.name}${autoBackup.encrypted ? ', encrypted' : ''}${autoBackup.at ? `, last saved ${relativeTime(autoBackup.at)}` : ''}.`
-                  : 'Auto-backup is off.'}
-              </span>
-            </p>
-            <div className="settings-row">
-              <button
-                type="button"
-                className="btn"
-                onClick={() => void chooseBackupFile()
-                  .then(() => syncNow(true))
-                  .catch((err: Error) => err.name !== 'AbortError' && showToast({ message: 'Auto-backup could not be set up.' }))}
-              >
-                <FileClock size={14} /> {autoBackup ? 'Change file' : 'Auto-backup to a file'}
-              </button>
-              {autoBackup && (
-                <button type="button" className="btn" onClick={toggleBackupEncryption}>
-                  <LockKeyhole size={14} /> {autoBackup.encrypted ? 'Stop encrypting' : 'Encrypt file'}
-                </button>
-              )}
-              {autoBackup && (
-                <button type="button" className="btn" onClick={() => void stopAutoBackup()}>
-                  Stop
-                </button>
-              )}
-            </div>
-            <p className="dialog-hint">
-              The file is rewritten about a minute after each change. Put it in a Dropbox, Drive or Syncthing folder and choose the same file on your other computers to keep them in sync.
-            </p>
-          </>
-        )}
-      </section>
-
-      <section className="settings-section">
-        <h3>Locked notes</h3>
-        <p className="settings-stat">
-          <Lock size={14} />
-          <span>
-            {!lock ? '…' : !lock.set ? 'No password is set.' : `${lock.count} locked ${lock.count === 1 ? 'note' : 'notes'}. ${unlocked ? 'Unlocked for now.' : 'Locked.'}`}
-          </span>
-        </p>
-        <div className="settings-row">
-          {lock?.set ? (
-            <>
-              {unlocked ? (
-                <button type="button" className="btn" onClick={() => void lockNow()}><Lock size={14} /> Lock now</button>
-              ) : (
-                <button type="button" className="btn" onClick={() => void askToUnlock()}>Unlock</button>
-              )}
-              <button type="button" className="btn" onClick={changeLockPassword}>Change password</button>
-            </>
-          ) : (
-            <button type="button" className="btn" onClick={() => void askToUnlock()}>Set password</button>
-          )}
-          {lock?.set && (
-            <label className="settings-inline">
-              <span>Lock again after</span>
-              <select value={lock.after} onChange={(e) => void setLockAfter(Number(e.target.value))}>
-                <option value={1}>1 minute</option>
-                <option value={5}>5 minutes</option>
-                <option value={15}>15 minutes</option>
-                <option value={60}>1 hour</option>
-                <option value={0}>Only when I lock</option>
-              </select>
-            </label>
-          )}
-        </div>
-        <p className="dialog-hint">
-          Locked notes are encrypted with AES-256. Their titles, tags and notebooks stay visible, and their attached PDFs and images are not encrypted. If you forget the password, locked notes cannot be recovered.
-        </p>
-      </section>
-
-      <section className="settings-section">
-        <h3>Sync</h3>
+      <Section title="Sync">
         <p>
           {window.desktop
             ? 'Keep your devices in step through your Sheaf Notes server. Notes are sent to that server over HTTPS.'
@@ -552,30 +437,29 @@ function Settings({ close }: { close: () => void }) {
         </p>
         {sync?.on ? (
           <>
-            <p className="settings-stat">
-              <RefreshCw size={14} />
+            <div className="setting">
               <span>{sync.at ? `Last synced ${relativeTime(sync.at)}.` : 'Not synced yet.'}</span>
-            </p>
-            <div className="settings-row">
-              <button type="button" className="btn" onClick={() => void syncNow()}>
-                <RefreshCw size={14} /> Sync now
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={async () => {
-                  if (pairQr) return setPairQr(null);
-                  const { toDataURL } = await import('qrcode');
-                  const token = (await db.meta.get('syncToken'))?.value as string;
-                  const url = window.desktop ? await window.desktop.syncServer() : new URL('.', location.href).href;
-                  setPairQr(await toDataURL(JSON.stringify({ url, token }), { margin: 1, width: 240 }));
-                }}
-              >
-                <QrCode size={14} /> {pairQr ? 'Hide code' : 'Pair a phone'}
-              </button>
-              <button type="button" className="btn" onClick={() => void disableServerSync().then(() => setPairQr(null))}>
-                Turn off
-              </button>
+              <div className="settings-row">
+                <button type="button" className="btn" onClick={() => void syncNow()}>
+                  <RefreshCw size={14} /> Sync now
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={async () => {
+                    if (pairQr) return setPairQr(null);
+                    const { toDataURL } = await import('qrcode');
+                    const token = (await db.meta.get('syncToken'))?.value as string;
+                    const url = window.desktop ? await window.desktop.syncServer() : new URL('.', location.href).href;
+                    setPairQr(await toDataURL(JSON.stringify({ url, token }), { margin: 1, width: 240 }));
+                  }}
+                >
+                  <QrCode size={14} /> {pairQr ? 'Hide code' : 'Pair a phone'}
+                </button>
+                <button type="button" className="btn" onClick={() => void disableServerSync().then(() => setPairQr(null))}>
+                  Turn off
+                </button>
+              </div>
             </div>
             {pairQr && (
               <>
@@ -623,13 +507,133 @@ function Settings({ close }: { close: () => void }) {
           </form>
         )}
         <p className="dialog-hint">Changes sync about a minute after you make them, and when you come back to the app. If a note was edited on two devices, the newer edit wins.</p>
-      </section>
+      </Section>
+
+      <Section title="Locked notes">
+        <div className="setting">
+          <span>
+            {!lock ? '…' : !lock.set ? 'No password is set.' : `${lock.count} locked ${lock.count === 1 ? 'note' : 'notes'}. ${unlocked ? 'Unlocked for now.' : 'Locked.'}`}
+          </span>
+          <div className="settings-row">
+            {!lock?.set ? (
+              <button type="button" className="btn" onClick={() => void askToUnlock()}>Set password</button>
+            ) : unlocked ? (
+              <button type="button" className="btn" onClick={() => void lockNow()}><Lock size={14} /> Lock now</button>
+            ) : (
+              <button type="button" className="btn" onClick={() => void askToUnlock()}>Unlock</button>
+            )}
+            {lock?.set && <button type="button" className="btn" onClick={changeLockPassword}>Change password</button>}
+          </div>
+        </div>
+        {lock?.set && (
+          <label className="setting">
+            <span>Lock again after</span>
+            <select value={lock.after} onChange={(e) => void setLockAfter(Number(e.target.value))}>
+              <option value={1}>1 minute</option>
+              <option value={5}>5 minutes</option>
+              <option value={15}>15 minutes</option>
+              <option value={60}>1 hour</option>
+              <option value={0}>Only when I lock</option>
+            </select>
+          </label>
+        )}
+        <p className="dialog-hint">
+          Locked notes are encrypted with AES-256. Their titles, tags and notebooks stay visible, and their attached PDFs and images are not encrypted. If you forget the password, locked notes cannot be recovered.
+        </p>
+      </Section>
+
+      <Section title="Your data">
+        <div className="setting">
+          <div>
+            <p>Everything stays in this browser. Clearing site data removes it, so keep a backup.</p>
+            <p className="dialog-hint">
+              {counts ? `${counts.notes} ${counts.notes === 1 ? 'note' : 'notes'}, ${counts.files} ${counts.files === 1 ? 'PDF' : 'PDFs'}, ${counts.images} ${counts.images === 1 ? 'image' : 'images'}` : '…'}
+              {usage ? `. ${usage}.` : ''}
+              {persisted === true ? ' Protected from automatic cleanup.' : ''}
+            </p>
+          </div>
+          {persisted === false && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void navigator.storage.persist().then((ok) => {
+                setPersisted(ok);
+                showToast({ message: ok ? 'Storage is now protected.' : 'The browser declined. Installing the app usually helps.' });
+              })}
+            >
+              Protect storage
+            </button>
+          )}
+        </div>
+        <div className="settings-row">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void exportBackup().catch(() => showToast({ message: 'The backup could not be created.' }))}
+          >
+            <Download size={14} /> Export backup
+          </button>
+          <button type="button" className="btn" onClick={exportEncrypted}>
+            <LockKeyhole size={14} /> Export encrypted
+          </button>
+          <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
+            <Upload size={14} /> Restore backup
+          </button>
+          <input
+            ref={fileRef}
+            hidden
+            type="file"
+            accept="application/json,.json,.sheafenc"
+            aria-label="Backup file"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) void restore(file);
+            }}
+          />
+        </div>
+        <p className="dialog-hint">Restoring merges with what is here. If a note exists in both, the newer copy wins. Encrypted backups use AES-256 with a key made from your password; without the password they cannot be restored.</p>
+        {autoBackupSupported && (
+          <>
+            <div className="setting settings-apart">
+              <span>
+                {autoBackup
+                  ? `Auto-backup to ${autoBackup.name}${autoBackup.encrypted ? ', encrypted' : ''}${autoBackup.at ? `, last saved ${relativeTime(autoBackup.at)}` : ''}.`
+                  : 'Auto-backup is off.'}
+              </span>
+              <div className="settings-row">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => void chooseBackupFile()
+                    .then(() => syncNow(true))
+                    .catch((err: Error) => err.name !== 'AbortError' && showToast({ message: 'Auto-backup could not be set up.' }))}
+                >
+                  <FileClock size={14} /> {autoBackup ? 'Change file' : 'Auto-backup to a file'}
+                </button>
+                {autoBackup && (
+                  <button type="button" className="btn" onClick={toggleBackupEncryption}>
+                    <LockKeyhole size={14} /> {autoBackup.encrypted ? 'Stop encrypting' : 'Encrypt file'}
+                  </button>
+                )}
+                {autoBackup && (
+                  <button type="button" className="btn" onClick={() => void stopAutoBackup()}>
+                    Stop
+                  </button>
+                )}
+              </div>
+            </div>
+            <p className="dialog-hint">
+              The file is rewritten about a minute after each change. Put it in a Dropbox, Drive or Syncthing folder and choose the same file on your other computers to keep them in sync.
+            </p>
+          </>
+        )}
+      </Section>
 
       {installEvent && (
-        <section className="settings-section">
-          <h3>Install</h3>
-          <p>Run Sheaf Notes in its own window, with or without a connection.</p>
-          <div className="settings-row">
+        <Section title="Install">
+          <div className="setting">
+            <p>Run Sheaf Notes in its own window, with or without a connection.</p>
             <button
               type="button"
               className="btn primary"
@@ -641,17 +645,16 @@ function Settings({ close }: { close: () => void }) {
               Install app
             </button>
           </div>
-        </section>
+        </Section>
       )}
 
-      <section className="settings-section">
-        <h3>Shortcuts</h3>
+      <Section title="Shortcuts">
         <dl className="shortcuts">
           {SHORTCUTS.map(([k, v]) => (
             <div key={k}><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>
           ))}
         </dl>
-      </section>
+      </Section>
     </Modal>
   );
 }

@@ -440,8 +440,6 @@ kbd { font: 500 var(--text-2xs) var(--font-mono); color: var(--ink-3); }
 .reminder-card :is(.time-grid, .calendar-grid) button:hover { background: var(--active); }
 .time-grid button[data-selected='true'] { background: var(--ink); color: var(--paper); font-weight: 500; }
 .reminder-actions { display: flex; justify-content: flex-end; gap: var(--space-4); margin-top: 14px; }
-.settings-checks { display: flex; flex-direction: column; gap: 7px; margin-top: 9px; }
-.settings-checks label { display: flex; align-items: center; gap: var(--space-4); font-size: var(--text-sm); cursor: pointer; }
 
 /* PDF list */
 .pdf-row { width: 100%; display: flex; gap: 11px; padding: 9px; text-align: left; border-radius: var(--radius-md); align-items: center; }
@@ -537,10 +535,12 @@ kbd { font: 500 var(--text-2xs) var(--font-mono); color: var(--ink-3); }
   box-shadow: var(--shadow);
   animation: rise 0.18s var(--ease);
 }
-.dialog[data-wide='true'] { width: min(540px, calc(100vw - 32px)); }
+.dialog[data-wide='true'] { width: min(680px, calc(100vw - 32px)); scroll-padding-top: 60px; }
 .dialog::backdrop { background: var(--scrim); animation: fade 0.18s; }
 .dialog-body { padding: var(--space-7) 18px 18px; }
 .dialog header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4); }
+/* A dialog long enough to scroll keeps its title and Close in reach. */
+.dialog[data-wide='true'] header { position: sticky; z-index: 1; top: 0; margin: calc(-1 * var(--space-7)) -18px 0; padding: var(--space-6) 18px; background: var(--raised); border-bottom: 1px solid var(--line); }
 .dialog h2 { font: var(--weight-display) var(--text-lg)/1.25 var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .dialog p { color: var(--ink-2); }
 .dialog footer { display: flex; justify-content: flex-end; gap: var(--space-4); margin-top: var(--space-7); }
@@ -571,13 +571,23 @@ kbd { font: 500 var(--text-2xs) var(--font-mono); color: var(--ink-3); }
 .tag-picks button[aria-pressed='true'] { background: var(--accent-fill); color: var(--accent-ink); }
 .pick-note-list small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-xs); color: var(--ink-3); }
 .pick-note-list button:hover, .pick-note-list button:focus-visible { background: var(--hover); }
-.settings-section { padding: 13px 0; border-top: 1px solid var(--line); }
-.settings-section:first-of-type { border-top: 0; padding-top: 5px; }
-.settings-section h3 { font-size: var(--text-sm); font-weight: 600; margin-bottom: 7px; }
-.settings-row { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-5); }
-.settings-inline { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-base); color: var(--ink-2); }
-.settings-inline select { height: 32px; padding: 0 var(--space-4); font-size: var(--text-base); color: var(--ink); background: var(--paper); border: 1px solid var(--line-control); border-radius: var(--radius); }
-.settings-stat { display: flex; gap: 7px; align-items: flex-start; margin-top: 7px; font-size: var(--text-sm); }
+/* The name in a narrow left column, so the sections can be scanned; each setting beside it puts its control on the right edge. */
+.settings-section { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 0 var(--space-7); padding: var(--space-7) 0; border-top: 1px solid var(--line); }
+.settings-section:first-of-type { border-top: 0; }
+.settings-section h3 { font-size: inherit; font-weight: 600; }
+/* Text is inset to sit level with the first line of a 32px control. */
+.settings-section > h3, .settings-section > div > :is(p, dl):first-child, .setting > :is(p, span, div:first-child) { padding: var(--space-3) 0; }
+.setting { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 var(--space-7); }
+.setting > :first-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.setting + .setting { margin-top: var(--space-3); }
+.setting + .settings-row { margin-top: var(--space-4); }
+.setting input[type='checkbox'] { flex: none; width: 16px; height: 16px; margin: var(--space-4) var(--space-1); accent-color: var(--accent); }
+.setting select { flex: none; height: 32px; padding: 0 var(--space-4); font-size: var(--text-base); color: var(--ink); background: var(--paper); border: 1px solid var(--line-control); border-radius: var(--radius); }
+.setting .dialog-hint { margin-top: var(--space-2); }
+.settings-apart { margin-top: var(--space-7); }
+.settings-row { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.settings-row input { flex: 1 1 180px; min-width: 0; height: 32px; }
+.settings-stat { display: flex; gap: 7px; align-items: flex-start; margin: var(--space-2) 0 var(--space-4); font-size: var(--text-sm); }
 .settings-stat svg { flex: none; margin-top: var(--space-1); }
 .segmented { display: inline-flex; padding: var(--space-1); background: var(--hover); border-radius: var(--radius); }
 .segmented button { height: 28px; padding: 0 11px; display: inline-flex; align-items: center; gap: var(--space-3); border-radius: var(--radius-sm); color: var(--ink-2); font-weight: 500; }
@@ -644,6 +654,8 @@ kbd { font: 500 var(--text-2xs) var(--font-mono); color: var(--ink-3); }
   .note-row-text { font-size: var(--text-base); }
   .task-row-date { opacity: 1; }
   .search kbd { display: none; }
+  .settings-section { display: block; }
+  .setting > span:first-child { flex-basis: 140px; }
   .search { height: 38px; }
   .search input, .tags-entry input, .quick-task input, .field input, .settings-row input { font-size: 16px; }
   .doc { padding: var(--space-5) var(--space-7) 40vh; }
