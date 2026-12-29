@@ -219,13 +219,13 @@ kbd { font: 500 var(--text-2xs) var(--font-mono); color: var(--ink-3); }
 .list-count.day-reminders { padding-top: var(--space-6); }
 .note-row { position: relative; border-radius: var(--radius-md); margin: 0 0 1px calc(var(--depth, 0) * 16px); transition: background 0.1s; }
 .note-row-toggle {
-  position: absolute; left: 3px; top: 9px; z-index: 1; width: 18px; height: 18px;
+  position: absolute; left: 3px; top: 11px; z-index: 1; width: 18px; height: 18px;
   display: grid; place-items: center; border-radius: var(--radius-sm); color: var(--ink-3);
 }
 .note-row-toggle:hover { background: var(--hover); color: var(--ink); }
 .note-row-toggle svg { transform: rotate(-90deg); transition: transform 0.14s var(--ease); }
 .note-row-toggle svg[data-open='true'] { transform: none; }
-.note-row:has(> .note-row-toggle) .note-row-title { padding-left: 14px; }
+.note-row:has(> .note-row-toggle) .note-row-title { padding-left: 16px; }
 .note-row:hover { background: var(--hover); }
 .note-row[data-drop='true'] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .note-row[data-active='true'] { background: var(--raised); box-shadow: 0 0 0 1px var(--line), var(--shadow-sm); }
@@ -246,9 +246,10 @@ kbd { font: 500 var(--text-2xs) var(--font-mono); color: var(--ink-3); }
 .note-row[data-color]:not([data-drop='true']) { background: var(--note-bg); }
 /* Away from the ink, so text on the strongest colors stays readable. */
 .note-row[data-color]:not([data-drop='true']):hover { --hover: light-dark(rgb(255 255 255 / 0.18), rgb(0 0 0 / 0.16)); background: linear-gradient(var(--hover), var(--hover)), var(--note-bg); }
+.note-row[data-color][data-active='true'] { box-shadow: inset 0 0 0 1px var(--line-control), var(--shadow-sm); }
 .note-row[data-ticked]:not([data-drop='true']) { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .note-row[data-selecting] .note-row-title { padding-right: var(--space-8); }
-.note-tick { position: absolute; top: 10px; right: 10px; width: 17px; height: 17px; display: grid; place-items: center; border: 1.5px solid var(--line-control); border-radius: 50%; color: var(--accent-ink); background: var(--paper); }
+.note-tick { position: absolute; top: 11px; right: 10px; width: 17px; height: 17px; display: grid; place-items: center; border: 1.5px solid var(--line-control); border-radius: 50%; color: var(--accent-ink); background: var(--paper); }
 .note-row[data-ticked] .note-tick { background: var(--accent); border-color: var(--accent); }
 .select-bar { flex: none; margin: 0 var(--space-5) var(--space-4); padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); }
 .select-bar-top { display: flex; align-items: center; gap: var(--space-5); font-size: var(--text-xs); }
@@ -258,6 +259,7 @@ kbd { font: 500 var(--text-2xs) var(--font-mono); color: var(--ink-3); }
 .note-row[data-color] .note-row-actions { background: var(--note-bg); }
 .note-rail { position: absolute; top: 0; bottom: -1px; width: 3px; border-radius: var(--radius-pill); pointer-events: none; }
 .note-row-main { width: 100%; padding: var(--space-5) var(--space-5) 9px; display: flex; flex-direction: column; gap: 3px; text-align: left; border-radius: var(--radius-md); }
+.note-row-main:focus-visible { outline-offset: -2px; }
 .note-row-title { display: flex; align-items: center; gap: 5px; font-weight: 600; font-size: var(--text-base); min-width: 0; }
 .note-row-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note-row-title svg { flex: none; color: var(--accent); }
@@ -581,7 +583,7 @@ kbd { font: 500 var(--text-2xs) var(--font-mono); color: var(--ink-3); }
 .setting > :first-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 .setting + .setting { margin-top: var(--space-3); }
 .setting + .settings-row { margin-top: var(--space-4); }
-.setting input[type='checkbox'] { flex: none; width: 16px; height: 16px; margin: var(--space-4) var(--space-1); accent-color: var(--accent); }
+.setting input[type='checkbox'] { flex: none; width: 16px; height: 16px; margin: var(--space-4) 0; accent-color: var(--accent); }
 .setting select { flex: none; height: 32px; padding: 0 var(--space-4); font-size: var(--text-base); color: var(--ink); background: var(--paper); border: 1px solid var(--line-control); border-radius: var(--radius); }
 .setting .dialog-hint { margin-top: var(--space-2); }
 .settings-apart { margin-top: var(--space-7); }
@@ -648,8 +650,9 @@ kbd { font: 500 var(--text-2xs) var(--font-mono); color: var(--ink-3); }
   .nav-extra { position: static; opacity: 1; pointer-events: auto; }
   .nav-row:has(.nav-extra) .nav-count { display: none; }
   .note-row-main { padding: var(--space-6) var(--space-5); }
-  .note-row-toggle { top: 10px; width: 24px; height: 24px; left: 0; }
-  .note-row:has(> .note-row-toggle) .note-row-title { padding-left: 18px; }
+  .note-tick { top: 14px; }
+  .note-row-toggle { top: 11px; width: 24px; height: 24px; left: 0; }
+  .note-row-toggle::after { content: ''; position: absolute; inset: -8px; }
   .note-row-title { font-size: 15px; }
   .note-row-text { font-size: var(--text-base); }
   .task-row-date { opacity: 1; }
