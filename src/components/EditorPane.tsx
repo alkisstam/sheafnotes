@@ -489,7 +489,11 @@ function Document({ note, notes, notebooks, allTags, side }: { note: Note; notes
               }
             }}
           />
-          <div className="doc-dates">Created {fullDate(note.createdAt)} · Last edited {fullDateTime(note.updatedAt)}</div>
+          <div className="doc-dates">
+            Created {fullDate(note.createdAt)}
+            {/* The welcome note carries a fixed edit time from before it was made. */}
+            {note.updatedAt >= note.createdAt && ` · Last edited ${fullDateTime(note.updatedAt)}`}
+          </div>
           {!inTrash && <TagInput note={note} allTags={allTags} />}
           {!inTrash && (
             <button type="button" className="doc-remind" data-past={reminder ? (parseAt(reminder.remindAt) ?? new Date()) < new Date() : undefined} onClick={() => void remindNote(note.id)}>

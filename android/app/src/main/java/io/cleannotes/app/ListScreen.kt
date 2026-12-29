@@ -1,5 +1,6 @@
 package io.cleannotes.app
 
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.TextAutoSize
@@ -165,6 +166,8 @@ fun NoteList(
     onEditTask: (noteId: String, taskId: String) -> Unit,
     onRemindNote: (String) -> Unit,
     agendaToggle: Boolean,
+    /** False until the notes are first read, so an empty view does not say so too early. */
+    loaded: Boolean,
     /** False while two notes take the room, so the sidebar slides in as on phones. */
     sidebar: Boolean = true,
 ) {
@@ -251,6 +254,10 @@ fun NoteList(
     val wide = sidebar && with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= SIDEBAR_WIDTH
     val openNote = LocalOpenNote.current
     val motion = MaterialTheme.motionScheme
+    // These float over the message bar, so they move off its Undo themselves.
+    val lift by animateDpAsState(if (snackbar.currentSnackbarData != null) 64.dp else 0.dp, motion.fastSpatialSpec(), label = "snackbarLift")
+    // New notes only where they would show up, as on the web; reminders from there and from Today.
+    val notesHere = view == "all" || current != null || tag != null
     val sheet: @Composable () -> Unit = {
             run {
                 // Same order, icons (Lucide) and counts as the web's sidebar.
@@ -459,6 +466,22 @@ fun NoteList(
                     else if (view == "daily") DailyBody(app, all, colors, dailyDay, onOpen, onEditReminder, onEditTask, onRemindNote, reminderGroups) { remindersSelecting = it }
                     else if (view == "tasks") TasksBody(app, tasks, onOpen)
                     else if (view == "pdfs") PdfsBody(app, all, onOpenPdf)
+                    else if (rows.isEmpty()) {
+                        // Scrolls so that pulling to sync still works.
+                        if (loaded) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text(
+                                when {
+                                    view == "pinned" -> "No pinned notes. Hold a note and choose Pin to top to keep it here."
+                                    view == "archive" -> "No archived notes. Hold a note and choose Archive to put it away here."
+                                    current != null -> "No notes in this notebook yet."
+                                    tag != null -> "No notes with this tag."
+                                    else -> "No notes yet."
+                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (notesHere) FilledTonalButton({ onNew(current?.id, tag) }) { Text("New note") }
+                        }
+                    }
                     else {
                         val toggle = { id: String ->
                             shutNotes = if (id in shutNotes) shutNotes - id else shutNotes + id
@@ -577,7 +600,7 @@ fun NoteList(
                             val done = { selected = null }
                             var more by remember { mutableStateOf(false) }
                             Surface(
-                                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp),
+                                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp).offset { IntOffset(0, -lift.roundToPx()) },
                                 shape = RoundedCornerShape(36.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 shadowElevation = 6.dp,
@@ -624,10 +647,6 @@ fun NoteList(
             }
             // Outside the Scaffold, so the dim behind an open + menu covers the top bar too.
             FabScrim(fabOpen) { fabOpen = false }
-            // New notes only where they would show up, as on the web; reminders from there and from Today.
-            val notesHere = view == "all" || current != null || tag != null
-            // Both float outside the Scaffold, so they move off a message's Undo themselves.
-            val lift by animateDpAsState(if (snackbar.currentSnackbarData != null) 64.dp else 0.dp, motion.fastSpatialSpec(), label = "snackbarLift")
             if (todayPill && !searching && !remindersSelecting) androidx.compose.animation.AnimatedVisibility(
                 pillShown.value, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp).offset { IntOffset(0, -lift.roundToPx()) },
                 enter = androidx.compose.animation.slideInVertically(motion.defaultSpatialSpec()) { it * 2 },

@@ -189,6 +189,7 @@ body:has(.table-style, .table-selection) .prose .selectedCell::after { display: 
   display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-6);
   border-radius: var(--radius-sm); text-align: left; line-height: 31px;
 }
+@media (hover: none) { .slash-menu button { min-height: 44px; line-height: 44px; } }
 .slash-menu button span { font-weight: 500; white-space: nowrap; }
 .slash-menu small { font-size: var(--text-xs); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slash-menu button[data-active='true'] { background: var(--accent-soft); }

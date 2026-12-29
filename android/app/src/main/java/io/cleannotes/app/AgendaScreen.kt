@@ -433,10 +433,12 @@ private fun QuickAdd(app: App, add: Add, onMore: (at: String, title: String?) ->
     val submit = {
         val t = text.trim()
         if (t.isNotEmpty()) {
-            if (reminder) { allowReminders(); app.scope.launch { app.newReminder(t, at, add.minutes) } }
-            else app.scope.launch { app.quickAddTask(t, add.day, time, add.day, add.minutes) }
-            rings?.let { confirmReminder(ctx, it) }
-            onDismiss()
+            val save = {
+                app.scope.launch { if (reminder) app.newReminder(t, at, add.minutes) else app.quickAddTask(t, add.day, time, add.day, add.minutes) }
+                rings?.let { confirmReminder(ctx, it) }
+                onDismiss()
+            }
+            if (rings != null) allowReminders(save) else save()
         }
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {

@@ -278,8 +278,11 @@ fun NoteMenu(
         items()
         val at = { ms: Long -> Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()) }
         Text(
-            "Created ${at(note.facts.createdAt).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}\n" +
-                "Last edited ${at(note.updatedAt).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))}",
+            listOfNotNull(
+                "Created ${at(note.facts.createdAt).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}",
+                // The welcome note carries a fixed edit time from before it was made.
+                if (note.updatedAt >= note.facts.createdAt) "Last edited ${at(note.updatedAt).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))}" else null,
+            ).joinToString("\n"),
             Modifier.padding(24.dp, 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

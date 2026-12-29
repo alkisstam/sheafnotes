@@ -1,5 +1,13 @@
 package io.cleannotes.app
 
+import kotlinx.coroutines.Job
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.heightIn
 import android.os.Build
@@ -21,7 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,7 +67,13 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
     val scope = rememberCoroutineScope()
     var syncing by remember { mutableStateOf(false) }
     var syncNote by remember { mutableStateOf<String?>(null) }
-    var backupNote by remember { mutableStateOf<String?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    var message by remember { mutableStateOf<Job?>(null) }
+    // Replaces the message on screen, so a result does not wait behind its own progress.
+    val say = { text: String, duration: SnackbarDuration ->
+        message?.cancel()
+        message = scope.launch { snackbar.showSnackbar(text, duration = duration) }
+    }
     var busy by remember { mutableStateOf(false) }
     var storage by remember { mutableStateOf("") }
 
@@ -72,9 +86,9 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
     }
     val backupJob = { what: String, job: suspend () -> String ->
         busy = true
-        backupNote = "$what…"
+        say("$what…", SnackbarDuration.Indefinite)
         scope.launch {
-            backupNote = try {
+            val result = try {
                 job()
             } catch (e: Throwable) {
                 // OutOfMemoryError included: a huge file should fail with a message, not close the app.
@@ -82,6 +96,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
             } finally {
                 busy = false
             }
+            say(result, SnackbarDuration.Long)
         }
     }
     // Held from the password dialog until the system's file dialog returns; memory only.
@@ -119,7 +134,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
     var hasPassword by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(unlocked) { hasPassword = app.lock.hasPassword() }
 
-    Scaffold(topBar = {
+    Scaffold(snackbarHost = { SnackbarHost(snackbar) }, topBar = {
         TopAppBar(
             title = { Text("Settings") },
             navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_left), "Back") } },
@@ -147,7 +162,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(enabled = !syncing, onClick = {
+                        FilledTonalButton(enabled = !syncing, onClick = {
                             syncing = true
                             syncNote = null
                             scope.launch {
@@ -166,7 +181,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
                     syncNote?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 } else {
                     Text("Notes stay on this phone. Connect to a Sheaf Notes server to keep your devices in step.")
-                    Button(onClick = onConnect) { Text("Connect to server") }
+                    FilledTonalButton(onClick = onConnect) { Text("Connect to server") }
                 }
             }
             Section("Locked notes") {
@@ -179,26 +194,23 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     when {
-                        hasPassword == false -> Button(onClick = { unlocking = true }) { Text("Set password") }
-                        unlocked -> Button(onClick = { app.lock.lockNow() }) { Text("Lock now") }
-                        else -> Button(onClick = { unlocking = true }) { Text("Unlock") }
+                        hasPassword == false -> FilledTonalButton(onClick = { unlocking = true }) { Text("Set password") }
+                        unlocked -> FilledTonalButton(onClick = { app.lock.lockNow() }) { Text("Lock now") }
+                        else -> FilledTonalButton(onClick = { unlocking = true }) { Text("Unlock") }
                     }
                     if (hasPassword == true && app.lock.localVault() != null) OutlinedButton(onClick = { changing = true }) { Text("Change password") }
                 }
-                Text("Lock again after the app is away for", style = MaterialTheme.typography.labelLarge)
-                listOf(1 to "1 minute", 5 to "5 minutes", 15 to "15 minutes", 60 to "1 hour", 0 to "Only when I lock or the app restarts").forEach { (min, label) ->
-                    Choice(label, lockAfter == min) { app.lock.lockAfterMinutes = min; lockAfter = min }
-                }
+                if (hasPassword == true) Choices(
+                    "Lock again after the app is away for",
+                    listOf(1 to "1 minute", 5 to "5 minutes", 15 to "15 minutes", 60 to "1 hour", 0 to "Only when I lock or the app restarts"), lockAfter,
+                ) { app.lock.lockAfterMinutes = it; lockAfter = it }
                 Text(
                     "Locked notes are encrypted with AES-256. Their titles, tags and notebooks stay visible, and their PDFs and images are not encrypted. If you forget the password, locked notes cannot be recovered.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Section("Reminders") {
-                Text("Delete completed reminders", style = MaterialTheme.typography.labelLarge)
-                listOf(0 to "Never", 7 to "After 7 days", 15 to "After 15 days", 30 to "After 30 days").forEach { (days, label) ->
-                    Choice(label, purge == days) { app.purgeDays = days; purge = days }
-                }
+                Choices("Delete completed reminders", listOf(0 to "Never", 7 to "After 7 days", 15 to "After 15 days", 30 to "After 30 days"), purge) { app.purgeDays = it; purge = it }
                 Text(
                     "Completed reminders go to the Trash. To-dos in notes are left alone.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -207,7 +219,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
             Section("Backup") {
                 Text("One file with every note, notebook, PDF and image, in the web app's backup format. Importing merges: the newer edit of each note wins.")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = !busy, onClick = { exporter.launch("sheaf-notes-backup-${dateKey()}.json") }) { Text("Export") }
+                    FilledTonalButton(enabled = !busy, onClick = { exporter.launch("sheaf-notes-backup-${dateKey()}.json") }) { Text("Export") }
                     OutlinedButton(enabled = !busy, onClick = { askExportPassword = true }) { Text("Export encrypted") }
                 }
                 OutlinedButton(enabled = !busy, onClick = { importer.launch(arrayOf("application/json", "application/octet-stream", "*/*")) }) { Text("Import") }
@@ -215,7 +227,6 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
                     "Encrypted backups use AES-256 with a key made from your password. Without the password they cannot be restored.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                backupNote?.let { Text(it) }
             }
             Section("Storage") {
                 Text(storage, style = MaterialTheme.typography.bodyMedium)
@@ -261,7 +272,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
             onSubmit = { pw, _ ->
                 try {
                     val r = app.backup.import(uri, pw)
-                    backupNote = summary(r)
+                    say(summary(r), SnackbarDuration.Long)
                     null
                 } catch (e: Crypto.WrongPassword) {
                     "Wrong password, or the file is damaged."
@@ -281,18 +292,35 @@ private fun Section(title: String, content: @Composable () -> Unit) {
     HorizontalDivider()
 }
 
+/** A setting with its current choice under it; a tap lists the others. */
 @Composable
-private fun Choice(label: String, selected: Boolean, onSelect: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onSelect).heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected, onClick = null)
-        Text(label, Modifier.padding(start = 8.dp))
+private fun Choices(title: String, options: List<Pair<Int, String>>, picked: Int, onPick: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().clickable { open = true }.heightIn(min = 56.dp), verticalArrangement = Arrangement.Center) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        Text(options.firstOrNull { it.first == picked }?.second.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                options.forEach { (value, label) ->
+                    Row(
+                        Modifier.fillMaxWidth().selectable(value == picked, role = Role.RadioButton) { onPick(value); open = false }.heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(value == picked, onClick = null)
+                        Text(label, Modifier.padding(start = 12.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton({ open = false }) { Text("Cancel") } },
+    )
 }
 
-/** A single choice as connected buttons: the picked one fills and rounds out. */
+/** A single choice as connected buttons: the picked one is tinted and rounds out. */
 @Composable
 fun Segments(labels: List<String>, picked: Int, onPick: (Int) -> Unit) =
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
@@ -304,6 +332,9 @@ fun Segments(labels: List<String>, picked: Int, onPick: (Int) -> Unit) =
                     labels.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
+                colors = ToggleButtonDefaults.colors(
+                    checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer, checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
             ) { Text(label, maxLines = 1) }
         }
     }

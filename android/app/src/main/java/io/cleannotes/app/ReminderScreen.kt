@@ -223,7 +223,6 @@ private fun ReminderForm(
     var minute by rememberSaveable { mutableIntStateOf(start.minute) }
     val day = date.selectedDateMillis?.let(::millisToKey) ?: dateKey()
     val allowReminders = rememberReminderPermission()
-    LaunchedEffect(Unit) { if (id == null && todo?.remind == null) allowReminders() }
     val titleFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (id == null && task == null && attach == null) titleFocus.requestFocus() }
     val addTodo = {
@@ -454,7 +453,7 @@ private fun ReminderForm(
             Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = cancel, Modifier.width(96.dp)) { Text("Cancel", fontWeight = FontWeight.SemiBold) }
                 VerticalDivider(Modifier.height(20.dp))
-                TextButton(onClick = save, Modifier.width(96.dp), enabled = title.isNotBlank()) { Text("Save", fontWeight = FontWeight.SemiBold) }
+                TextButton(onClick = { if (chosen.toString() != was) allowReminders(save) else save() }, Modifier.width(96.dp), enabled = title.isNotBlank()) { Text("Save", fontWeight = FontWeight.SemiBold) }
             }
         }
     }

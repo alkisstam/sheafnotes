@@ -614,9 +614,9 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
         ) : trashEmpty ? (
           <Empty title="Trash is empty" />
         ) : view.type === 'pinned' ? (
-          <Empty title="No pinned notes" />
+          <Empty title="No pinned notes" body="Choose Pin to top in a note's menu to keep it here." />
         ) : view.type === 'archive' ? (
-          <Empty title="Archive is empty" />
+          <Empty title="Archive is empty" body="Choose Archive in a note's menu to put it away here." />
         ) : view.type === 'daily' ? null : (
           <Empty
             title={view.type === 'tag' ? 'No notes with this tag' : 'No notes here yet'}
