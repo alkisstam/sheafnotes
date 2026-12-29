@@ -830,9 +830,9 @@ private fun BoxScope.SubNotesToggle(open: Boolean, selecting: Boolean, nudge: Dp
 private fun NoteTitle(note: NoteRow, hasKids: Boolean, selecting: Boolean, style: TextStyle, colored: Boolean, maxLines: Int = 1) = OnNoteColor(colored) {
     // Only the title makes room for the toggle and tick beside it; the preview below keeps the full width.
     Row(Modifier.padding(end = (if (hasKids) 36.dp else 0.dp) + (if (selecting) 28.dp else 0.dp)), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        // The icons stay on the first line of a title that wraps.
+        // On cards the icons keep to the right edge, on the first line of a title that wraps.
         val mark = Modifier.size(14.dp).alignBy { it.measuredHeight * 6 / 7 }
-        Text(note.title.ifBlank { "Untitled" }, Modifier.weight(1f, fill = false).alignByBaseline(), style = style, fontWeight = FontWeight.SemiBold, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        Text(note.title.ifBlank { "Untitled" }, Modifier.weight(1f, fill = maxLines > 1).alignByBaseline(), style = style, fontWeight = FontWeight.SemiBold, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
         if (note.pinned) Icon(painterResource(R.drawable.ic_pin), "Pinned", mark, tint = MaterialTheme.colorScheme.primary)
         if (note.isLocked) Icon(painterResource(R.drawable.ic_lock), "Locked", mark, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }

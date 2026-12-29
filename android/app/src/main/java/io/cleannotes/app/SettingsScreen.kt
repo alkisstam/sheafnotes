@@ -279,7 +279,7 @@ private fun Section(title: String, note: String? = null, content: @Composable Co
 private fun Item(title: String, icon: Int, note: String? = null, enabled: Boolean = true, failed: Boolean = false, onClick: (() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().background(c.surfaceContainer, MaterialTheme.shapes.extraSmall)
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraSmall).background(c.surfaceContainer)
             .then(if (onClick != null) Modifier.clickable(enabled, role = Role.Button, onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else .38f).heightIn(min = 56.dp).padding(16.dp, 12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
