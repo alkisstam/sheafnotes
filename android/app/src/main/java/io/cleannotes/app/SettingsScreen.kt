@@ -29,12 +29,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -56,6 +53,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
 
 @Composable
 fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
@@ -128,6 +134,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
     }
     var unlocking by remember { mutableStateOf(false) }
     var changing by remember { mutableStateOf(false) }
+    var disconnecting by remember { mutableStateOf(false) }
     val unlocked by app.lock.unlocked.collectAsState()
     var lockAfter by remember { mutableIntStateOf(app.lock.lockAfterMinutes) }
     var purge by remember { mutableIntStateOf(app.purgeDays) }
@@ -140,101 +147,77 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
             navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_left), "Back") } },
         )
     }) { pad ->
-        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        Column(
+            Modifier.padding(pad).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 24.dp)
+                .wrapContentWidth().widthIn(max = 640.dp),
+        ) {
+            // Same order as the web's settings.
             Section("Appearance") {
-                Text("Theme", style = MaterialTheme.typography.labelLarge)
                 val themes = listOf("system" to "System", "light" to "Light", "dark" to "Dark")
-                Segments(themes.map { it.second }, themes.indexOfFirst { it.first == theme }) { app.setTheme(themes[it].first) }
-                Text("Fonts", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
-                Segments(listOf("Web fonts", "Phone fonts"), if (webFonts) 0 else 1) { app.setWebFonts(it == 0) }
+                Picker("Theme", themes.map { it.second }, themes.indexOfFirst { it.first == theme }) { app.setTheme(themes[it].first) }
+                Picker("Fonts", listOf("Web fonts", "Phone fonts"), if (webFonts) 0 else 1) { app.setWebFonts(it == 0) }
                 // Wallpaper colours exist from Android 12.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    Text("Colors", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
-                    Segments(listOf("Sheaf", "Wallpaper"), if (wallpaper) 1 else 0) { app.setWallpaperColors(it == 1) }
-                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Picker("Colors", listOf("Sheaf", "Wallpaper"), if (wallpaper) 1 else 0) { app.setWallpaperColors(it == 1) }
+            }
+            Section("Reminders", "Completed reminders go to the Trash. To-dos in notes are left alone.") {
+                Choices("Delete completed reminders", R.drawable.ic_trash, listOf(0 to "Never", 7 to "After 7 days", 15 to "After 15 days", 30 to "After 30 days"), purge) { app.purgeDays = it; purge = it }
             }
             Section("Sync") {
                 if (paired) {
-                    Text(app.sync.address().orEmpty(), style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        if (syncedAt == 0L) "Not synced yet" else "Last synced ${ago(syncedAt)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(enabled = !syncing, onClick = {
-                            syncing = true
-                            syncNote = null
-                            scope.launch {
-                                syncNote = try {
-                                    app.sync.run()
-                                    null
-                                } catch (e: Exception) {
-                                    if (e is SyncError) e.message else "Sync failed. Check your connection."
-                                } finally {
-                                    syncing = false
-                                }
+                    Item(
+                        if (syncing) "Syncing…" else "Sync now", R.drawable.ic_refresh_cw,
+                        syncNote ?: if (syncedAt == 0L) "Not synced yet" else "Last synced ${ago(syncedAt)}",
+                        enabled = !syncing, failed = syncNote != null,
+                    ) {
+                        syncing = true
+                        syncNote = null
+                        scope.launch {
+                            syncNote = try {
+                                app.sync.run()
+                                null
+                            } catch (e: Exception) {
+                                if (e is SyncError) e.message else "Sync failed. Check your connection."
+                            } finally {
+                                syncing = false
                             }
-                        }) { Text(if (syncing) "Syncing…" else "Sync now") }
-                        OutlinedButton(onClick = { app.sync.unpair() }) { Text("Disconnect") }
+                        }
                     }
-                    syncNote?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                } else {
-                    Text("Notes stay on this phone. Connect to a Sheaf Notes server to keep your devices in step.")
-                    FilledTonalButton(onClick = onConnect) { Text("Connect to server") }
-                }
+                    Item("Disconnect", R.drawable.ic_x, app.sync.address()) { disconnecting = true }
+                } else Item("Connect to server", R.drawable.ic_refresh_cw, "Notes stay on this phone. Connect to a Sheaf Notes server to keep your devices in step.", onClick = onConnect)
             }
-            Section("Locked notes") {
-                Text(
-                    when (hasPassword) {
-                        null -> ""
-                        false -> "No password is set."
-                        else -> if (unlocked) "Unlocked for now." else "Locked."
-                    },
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    when {
-                        hasPassword == false -> FilledTonalButton(onClick = { unlocking = true }) { Text("Set password") }
-                        unlocked -> FilledTonalButton(onClick = { app.lock.lockNow() }) { Text("Lock now") }
-                        else -> FilledTonalButton(onClick = { unlocking = true }) { Text("Unlock") }
-                    }
-                    if (hasPassword == true && app.lock.localVault() != null) OutlinedButton(onClick = { changing = true }) { Text("Change password") }
+            Section(
+                "Locked notes",
+                "Locked notes are encrypted with AES-256. Their titles, tags and notebooks stay visible, and their PDFs and images are not encrypted. If you forget the password, locked notes cannot be recovered.",
+            ) {
+                when {
+                    hasPassword == false -> Item("Set password", R.drawable.ic_lock, "No password is set.") { unlocking = true }
+                    unlocked -> Item("Lock now", R.drawable.ic_lock, "Unlocked for now.") { app.lock.lockNow() }
+                    else -> Item("Unlock", R.drawable.ic_lock_open, "Locked.") { unlocking = true }
                 }
+                if (hasPassword == true && app.lock.localVault() != null) Item("Change password", R.drawable.ic_pencil) { changing = true }
                 if (hasPassword == true) Choices(
-                    "Lock again after the app is away for",
+                    "Lock again after the app is away for", R.drawable.ic_clock,
                     listOf(1 to "1 minute", 5 to "5 minutes", 15 to "15 minutes", 60 to "1 hour", 0 to "Only when I lock or the app restarts"), lockAfter,
                 ) { app.lock.lockAfterMinutes = it; lockAfter = it }
-                Text(
-                    "Locked notes are encrypted with AES-256. Their titles, tags and notebooks stay visible, and their PDFs and images are not encrypted. If you forget the password, locked notes cannot be recovered.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Section("Reminders") {
-                Choices("Delete completed reminders", listOf(0 to "Never", 7 to "After 7 days", 15 to "After 15 days", 30 to "After 30 days"), purge) { app.purgeDays = it; purge = it }
-                Text(
-                    "Completed reminders go to the Trash. To-dos in notes are left alone.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
             Section("Backup") {
-                Text("One file with every note, notebook, PDF and image, in the web app's backup format. Importing merges: the newer edit of each note wins.")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(enabled = !busy, onClick = { exporter.launch("sheaf-notes-backup-${dateKey()}.json") }) { Text("Export") }
-                    OutlinedButton(enabled = !busy, onClick = { askExportPassword = true }) { Text("Export encrypted") }
-                }
-                OutlinedButton(enabled = !busy, onClick = { importer.launch(arrayOf("application/json", "application/octet-stream", "*/*")) }) { Text("Import") }
-                Text(
-                    "Encrypted backups use AES-256 with a key made from your password. Without the password they cannot be restored.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Item("Export", R.drawable.ic_download, "One file with every note, notebook, PDF and image, in the web app's backup format.", enabled = !busy) { exporter.launch("sheaf-notes-backup-${dateKey()}.json") }
+                Item("Export encrypted", R.drawable.ic_lock, "Encrypted backups use AES-256 with a key made from your password. Without the password they cannot be restored.", enabled = !busy) { askExportPassword = true }
+                Item("Import", R.drawable.ic_file_input, "Importing merges: the newer edit of each note wins.", enabled = !busy) { importer.launch(arrayOf("application/json", "application/octet-stream", "*/*")) }
             }
             Section("Storage") {
-                Text(storage, style = MaterialTheme.typography.bodyMedium)
                 val version = remember { app.packageManager.getPackageInfo(app.packageName, 0).versionName }
-                Text("Sheaf Notes $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Item(storage, R.drawable.ic_library, "Sheaf Notes $version")
             }
         }
     }
+    if (disconnecting) AlertDialog(
+        onDismissRequest = { disconnecting = false },
+        title = { Text("Disconnect from server?") },
+        text = { Text("This phone stops syncing. Your notes stay here and on the server. To sync again, you will need to pair this phone again.") },
+        confirmButton = { TextButton({ disconnecting = false; app.sync.unpair() }) { Text("Disconnect", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton({ disconnecting = false }) { Text("Cancel") } },
+    )
     if (unlocking) UnlockDialog(app) { unlocking = false }
     if (changing) PasswordDialog(
         title = "Change password",
@@ -283,23 +266,44 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
     }
 }
 
+/** A titled group of rows that read as one block; [note] explains the whole group. */
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(16.dp, 16.dp, 16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-        content()
-    }
-    HorizontalDivider()
+private fun Section(title: String, note: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    Text(title, Modifier.padding(16.dp, 24.dp, 16.dp, 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium), verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
+    if (note != null) Text(note, Modifier.padding(16.dp, 8.dp, 16.dp, 0.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
+
+/** One row of a [Section]: what it is or does, with its state or an explanation under it. */
+@Composable
+private fun Item(title: String, icon: Int, note: String? = null, enabled: Boolean = true, failed: Boolean = false, onClick: (() -> Unit)? = null) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().background(c.surfaceContainer, MaterialTheme.shapes.extraSmall)
+            .then(if (onClick != null) Modifier.clickable(enabled, role = Role.Button, onClick = onClick) else Modifier)
+            .alpha(if (enabled) 1f else .38f).heightIn(min = 56.dp).padding(16.dp, 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(22.dp), tint = c.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium, color = if (failed) c.error else c.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun Picker(title: String, labels: List<String>, picked: Int, onPick: (Int) -> Unit) =
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.extraSmall).padding(16.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        Segments(labels, picked, MaterialTheme.colorScheme.background, onPick)
+    }
 
 /** A setting with its current choice under it; a tap lists the others. */
 @Composable
-private fun Choices(title: String, options: List<Pair<Int, String>>, picked: Int, onPick: (Int) -> Unit) {
+private fun Choices(title: String, icon: Int, options: List<Pair<Int, String>>, picked: Int, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clickable { open = true }.heightIn(min = 56.dp), verticalArrangement = Arrangement.Center) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        Text(options.firstOrNull { it.first == picked }?.second.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    Item(title, icon, options.firstOrNull { it.first == picked }?.second) { open = true }
     if (open) AlertDialog(
         onDismissRequest = { open = false },
         title = { Text(title) },
@@ -320,9 +324,9 @@ private fun Choices(title: String, options: List<Pair<Int, String>>, picked: Int
     )
 }
 
-/** A single choice as connected buttons: the picked one is tinted and rounds out. */
+/** A single choice as connected buttons: the picked one is tinted and rounds out, the others are filled with [rest]. */
 @Composable
-fun Segments(labels: List<String>, picked: Int, onPick: (Int) -> Unit) =
+fun Segments(labels: List<String>, picked: Int, rest: Color = Color.Unspecified, onPick: (Int) -> Unit) =
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         labels.forEachIndexed { i, label ->
             ToggleButton(
@@ -333,6 +337,7 @@ fun Segments(labels: List<String>, picked: Int, onPick: (Int) -> Unit) =
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
                 colors = ToggleButtonDefaults.colors(
+                    containerColor = rest,
                     checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer, checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
             ) { Text(label, maxLines = 1) }
