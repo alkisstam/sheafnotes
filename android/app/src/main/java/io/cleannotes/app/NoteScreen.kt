@@ -1,5 +1,10 @@
 package io.cleannotes.app
 
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.ui.semantics.heading
 import androidx.compose.material3.HorizontalDivider
 import java.time.format.FormatStyle
@@ -88,6 +93,7 @@ fun NoteScreen(
     onRemindNote: (String) -> Unit, onRemindTask: (noteId: String, taskId: String) -> Unit,
     /** Set when a new note opens beside this one, which then stays. */
     onNewNote: ((String) -> Unit)? = null,
+    snackbar: SnackbarHostState? = null,
     side: Boolean = false,
 ) {
     val allTags = remember(live) { allTagPaths(live.map { it.tagList }) }
@@ -112,7 +118,7 @@ fun NoteScreen(
         else Toast.makeText(context, "That note was deleted", Toast.LENGTH_SHORT).show()
     }
     view.dating?.let { (due, remind, task) ->
-        // A reminder on a to-do is set on the reminder page; a day alone only puts it in Tasks.
+        // A reminder on a to-do is set on the reminder page; a day alone only puts it in To-dos.
         DueDialog(due, remind, view::setDue, { view.dating = null }, onAddReminder = task.ifEmpty { null }?.let { t ->
             { day: String? -> if (day != null && day != due) view.setDue(day, remind) else view.dating = null; view.flush { onRemindTask(id, t) } }
         })
@@ -133,6 +139,7 @@ fun NoteScreen(
     Box(Modifier.noteBounds(LocalOpenFrom.current.value.takeIf { it.startsWith("$id|") }, 0.dp).then(backGesture).fillMaxSize()) {
         Scaffold(
             containerColor = bg ?: MaterialTheme.colorScheme.background,
+            snackbarHost = { snackbar?.let { SnackbarHost(it, Modifier.imePadding()) } },
             topBar = {
                 // The PDF viewer has its own toolbar, and an image fills the screen; back still closes them.
                 if (!viewing) TopAppBar(
@@ -182,8 +189,9 @@ fun NoteScreen(
         }
         // Outside the Scaffold, so the dim behind an open + menu covers the top bar too.
         FabScrim(adding) { adding = false }
+        val lift by animateDpAsState(if (snackbar?.currentSnackbarData != null) 64.dp else 0.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "snackbarLift")
         // With a physical keyboard the formatting bar and this show together, so it moves up.
-        Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(bottom = if (hasKeyboard()) 56.dp else 0.dp).padding(16.dp)) {
+        Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(bottom = if (hasKeyboard()) 56.dp else 0.dp).padding(16.dp).offset { IntOffset(0, -lift.roundToPx()) }) {
             // Out of the way while typing, and over the PDF viewer or an open image.
             if (!viewing && !WindowInsets.isImeVisible) MorphFab(adding, { adding = it }) {
                 // A sub-note keeps this note, so only leaving for a sibling may discard it.
@@ -255,9 +263,9 @@ fun NoteMenu(
                 val run: suspend () -> Unit = {
                     try {
                         if (locked) app.lock.removeLock(id) else app.lock.lockNote(id)
-                        withContext(Dispatchers.Main) { Toast.makeText(context, if (locked) "Lock removed" else "Note locked", Toast.LENGTH_SHORT).show() }
+                        app.said.emit(if (locked) "Lock removed" else "Note locked")
                     } catch (e: Exception) {
-                        withContext(Dispatchers.Main) { Toast.makeText(context, e.message ?: "That did not work.", Toast.LENGTH_LONG).show() }
+                        app.said.emit(e.message ?: "That did not work.")
                     }
                 }
                 val ready = if (locked) app.lock.isOpenable(note) else app.lock.canLock()

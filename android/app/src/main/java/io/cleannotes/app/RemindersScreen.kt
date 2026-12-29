@@ -200,19 +200,21 @@ fun RemindersBody(
                     app.scope.launch { favable.forEach { r -> app.updateNote(r.noteId) { n, _ -> n.put("favorite", !allFav) } } }
                     done()
                 }
-                PillAction("Delete", R.drawable.ic_trash, deletable.isNotEmpty()) { askDelete = true }
+                PillAction("Delete", R.drawable.ic_trash, deletable.isNotEmpty()) {
+                    if (deletable.all { it.standalone }) { app.scope.launch { deleteReminders(app, deletable) }; done() } else askDelete = true
+                }
             }
             }
         }
         if (askDelete) AlertDialog(
             onDismissRequest = { askDelete = false },
-            title = { Text(if (deletable.size > 1) "Delete ${deletable.size} reminders?" else "Delete reminder?") },
+            title = { Text(if (deletable.size > 1) "Remove ${deletable.size} reminders?" else "Remove reminder?") },
             confirmButton = {
                 TextButton(onClick = {
                     askDelete = false
-                    app.scope.launch { deletable.forEach { deleteReminder(app, it) } }
+                    app.scope.launch { deleteReminders(app, deletable) }
                     done()
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { askDelete = false }) { Text("Cancel") } },
         )
@@ -285,9 +287,9 @@ fun ReminderMenu(app: App, r: ReminderItem, onDismiss: () -> Unit) {
     var askDelete by remember { mutableStateOf(false) }
     if (askDelete) AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (r.taskId != null) "Remove reminder?" else "Delete reminder?") },
+        title = { Text("Remove reminder?") },
         confirmButton = {
-            TextButton(onClick = { onDismiss(); app.scope.launch { deleteReminder(app, r) } }) { Text(if (r.taskId != null) "Remove" else "Delete", color = MaterialTheme.colorScheme.error) }
+            TextButton(onClick = { onDismiss(); app.scope.launch { deleteReminders(app, listOf(r)) } }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     ) else Dialog(onDismiss) {
@@ -299,7 +301,8 @@ fun ReminderMenu(app: App, r: ReminderItem, onDismiss: () -> Unit) {
                     onDismiss(); app.scope.launch { app.updateNote(r.noteId) { n, _ -> n.put("favorite", !r.favorite) } }
                 }, if (r.favorite) R.drawable.ic_star_filled else R.drawable.ic_star)
                 // Without its reminder, a to-do stays listed on its day.
-                if (!r.allDay) MenuItem(if (r.taskId != null) "Remove reminder" else "Delete", { askDelete = true }, R.drawable.ic_trash)
+                if (r.standalone) MenuItem("Move to Trash", { onDismiss(); app.scope.launch { deleteReminders(app, listOf(r)) } }, R.drawable.ic_trash)
+                else if (!r.allDay) MenuItem("Remove reminder", { askDelete = true }, R.drawable.ic_trash)
             }
         }
     }
@@ -345,11 +348,19 @@ private fun TicksDark() = SheafTheme(dark = true) { TicksSample() }
 @Composable
 private fun TicksDynamic() = SheafTheme(dark = false, wallpaper = true) { TicksSample() }
 
-/** A note made with Add reminder goes to the Trash; other notes and to-dos only lose their reminder. */
-private suspend fun deleteReminder(app: App, r: ReminderItem) = when {
-    r.taskId != null -> app.setTaskAttrs(r.noteId, r.taskId, mapOf("remind" to null))
-    r.kind == "reminder" -> app.trashNote(r.noteId)
-    else -> app.updateNote(r.noteId) { n, _ -> n.put("remindAt", JSONObject.NULL).put("repeat", JSONObject.NULL) }
+/** Made with Add reminder, so it goes to the Trash as a note does. */
+private val ReminderItem.standalone get() = taskId == null && kind == "reminder"
+
+/** Standalone reminders go to the Trash, with Undo; other notes and to-dos only lose their reminder. */
+private suspend fun deleteReminders(app: App, items: List<ReminderItem>) {
+    items.forEach { r ->
+        when {
+            r.taskId != null -> app.setTaskAttrs(r.noteId, r.taskId, mapOf("remind" to null))
+            r.standalone -> app.trashNote(r.noteId)
+            else -> app.updateNote(r.noteId) { n, _ -> n.put("remindAt", JSONObject.NULL).put("repeat", JSONObject.NULL) }
+        }
+    }
+    items.filter { it.standalone }.map { it.noteId }.takeIf { it.isNotEmpty() }?.let { app.trashed.emit(it) }
 }
 
 /** A to-do ticks in its note; a repeating reminder moves to its next time; any other reminder is marked done, or undone. */

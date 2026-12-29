@@ -1,5 +1,6 @@
 <resources>
     <style name="Theme.CleanNotes" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#181715</item>
+        <item name="android:colorAccent">#F0805F</item>
     </style>
 </resources>

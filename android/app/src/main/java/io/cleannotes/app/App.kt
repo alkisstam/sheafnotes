@@ -331,6 +331,9 @@ class App : Application() {
     /** Notes the user just moved to the Trash, for the list to offer Undo. */
     val trashed = MutableSharedFlow<List<String>>(extraBufferCapacity = 1)
 
+    /** Short messages for the message bar, from places that have none of their own. */
+    val said = MutableSharedFlow<String>(extraBufferCapacity = 1)
+
     suspend fun trashNote(id: String) = updateNote(id) { n, now -> n.put("trashedAt", now) }
 
     /** Same as restoreNote() in src/lib/actions.ts, including merging a daily note into a newer one for its date. */

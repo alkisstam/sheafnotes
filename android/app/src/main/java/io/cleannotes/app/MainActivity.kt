@@ -182,10 +182,11 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
         app.trashed.collectLatest { ids ->
-            val label = if (ids.size == 1) "Moved to Trash" else "${ids.size} notes moved to Trash"
+            val label = if (ids.size == 1) "Moved to Trash" else "${ids.size} moved to Trash"
             if (snackbar.showSnackbar(label, "Undo") == SnackbarResult.ActionPerformed) app.scope.launch { ids.forEach { app.restoreNote(it) } }
         }
     }
+    LaunchedEffect(Unit) { app.said.collect { snackbar.showSnackbar(it) } }
     var syncing by remember { mutableStateOf(false) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     // A second note open beside [openId] on wide screens.
@@ -319,6 +320,8 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
             app, reminderId.takeIf { it != "new" && it != "task" }, reminderAttach,
             reminderTask?.takeIf { reminderId == "task" }?.split('/')?.let { it[0] to it[1] },
             onClose = { if (fromWidget) activity?.finish() else reminderId = null },
+            // To the list even from a widget, since its message has the Undo.
+            onTrashed = { fromWidget = false; reminderId = null },
             onOpenNote = { reminderId = null; trail = emptyList(); sideId = null; openPdf = null; openId = it },
             at = reminderAt, title = reminderTitle, unsaved = unsaved,
         )
@@ -341,6 +344,8 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
                 onRemindNote = { openFrom.value = ""; remindNote(it) },
                 onRemindTask = { n, t -> openFrom.value = ""; remindTask(n, t) },
                 onNewNote = if (twoNotes) { it -> sideId = it } else null,
+                // Beside the list, the list shows the messages.
+                snackbar = snackbar.takeIf { !split },
             )
         }
     }

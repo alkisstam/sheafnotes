@@ -188,7 +188,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
                 Text(
                     when (hasPassword) {
                         null -> ""
-                        false -> "No password is set. Choose Lock note in a note's menu to set one."
+                        false -> "No password is set."
                         else -> if (unlocked) "Unlocked for now." else "Locked."
                     },
                 )

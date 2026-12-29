@@ -155,7 +155,7 @@ val REPEATS = listOf(null to "Don't repeat", "daily" to "Daily", "weekly" to "We
  */
 @Composable
 fun ReminderScreen(
-    app: App, id: String?, attach: String?, task: Pair<String, String>?, onClose: () -> Unit, onOpenNote: (String) -> Unit,
+    app: App, id: String?, attach: String?, task: Pair<String, String>?, onClose: () -> Unit, onTrashed: () -> Unit, onOpenNote: (String) -> Unit,
     // A new reminder's time ("YYYY-MM-DDTHH:MM") and title, from Today's calendar.
     at: String? = null, title: String? = null,
     /** Kept true while the form holds changes that closing it would drop. */
@@ -170,13 +170,13 @@ fun ReminderScreen(
     var editing by rememberSaveable { mutableStateOf(!existing) }
     var rev by rememberSaveable { mutableIntStateOf(0) }
     key(rev) {
-        ReminderForm(app, id, attach, task, onClose, onOpenNote, editing, if (existing) { on, drop -> editing = on; if (drop) rev++ } else null, at, title, unsaved)
+        ReminderForm(app, id, attach, task, onClose, onTrashed, onOpenNote, editing, if (existing) { on, drop -> editing = on; if (drop) rev++ } else null, at, title, unsaved)
     }
 }
 
 @Composable
 private fun ReminderForm(
-    app: App, id: String?, attach: String?, task: Pair<String, String>?, onClose: () -> Unit, onOpenNote: (String) -> Unit,
+    app: App, id: String?, attach: String?, task: Pair<String, String>?, onClose: () -> Unit, onTrashed: () -> Unit, onOpenNote: (String) -> Unit,
     editing: Boolean, onEdit: ((on: Boolean, drop: Boolean) -> Unit)?, startAt: String?, given: String?, unsaved: MutableState<Boolean>,
 ) {
     val ro = !editing
@@ -335,7 +335,9 @@ private fun ReminderForm(
                 if (ro) FilledTonalIconButton(onClick = { onEdit?.invoke(true, false) }, connectedShapes(i++, count)) {
                     Icon(painterResource(R.drawable.ic_pencil), "Edit reminder")
                 }
-                if (canDelete) FilledTonalIconButton(onClick = { askDelete = true }, connectedShapes(i++, count)) {
+                if (canDelete) FilledTonalIconButton(onClick = {
+                    if (id != null) { app.scope.launch { app.trashNote(id); app.trashed.emit(listOf(id)) }; onTrashed() } else askDelete = true
+                }, connectedShapes(i++, count)) {
                     Icon(painterResource(R.drawable.ic_trash), if (id != null) "Move reminder to Trash" else "Remove reminder")
                 }
                 // To-dos have no favorite flag of their own.
@@ -458,13 +460,13 @@ private fun ReminderForm(
     }
     if (askDelete) AlertDialog(
         onDismissRequest = { askDelete = false },
-        title = { Text(if (id != null) "Delete reminder?" else "Remove reminder?") },
+        title = { Text("Remove reminder?") },
         confirmButton = {
             TextButton(onClick = {
                 askDelete = false
-                app.scope.launch { if (id != null) app.trashNote(id) else if (task != null) app.setTaskAttrs(task.first, task.second, mapOf("remind" to null)) }
+                if (task != null) app.scope.launch { app.setTaskAttrs(task.first, task.second, mapOf("remind" to null)) }
                 onClose()
-            }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = { TextButton(onClick = { askDelete = false }) { Text("Cancel") } },
     )

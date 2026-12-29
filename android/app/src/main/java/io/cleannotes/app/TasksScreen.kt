@@ -96,19 +96,19 @@ fun TasksBody(app: App, groups: TaskGroups, onOpen: (String) -> Unit) {
             Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     text, { text = it }, Modifier.weight(1f),
-                    placeholder = { Text("Add a task to today's note") },
+                    placeholder = { Text("Add a to-do to today's note") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { add() }),
                     supportingText = due?.let { { Text("Due ${dueLabel(it, today)}${remind?.let { r -> " ${timeText(r)}" }.orEmpty()}") } },
                 )
-                IconButton(onClick = { picking = true }) { Icon(painterResource(R.drawable.ic_calendar_days), "Due date for new task") }
+                IconButton(onClick = { picking = true }) { Icon(painterResource(R.drawable.ic_calendar_days), "Due date for new to-do") }
             }
         }
         if (open == 0) {
             item {
                 Text(
-                    if (groups.done.isEmpty()) "No tasks yet. Add one above, or type /todo in any note." else "All caught up",
+                    if (groups.done.isEmpty()) "No to-dos yet. Add one above, or type /todo in any note." else "All caught up",
                     Modifier.padding(16.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -281,7 +281,7 @@ fun NoteList(
                     )
                     Item("All notes", R.drawable.ic_library, "all", listFor("all", all).size)
                     Item("Today", R.drawable.ic_calendar_days, "daily", reminderGroups.today.size)
-                    Item("Tasks", R.drawable.ic_circle_check, "tasks", tasks.overdue.size + tasks.today.size + tasks.upcoming.size + tasks.someday.size)
+                    Item("To-dos", R.drawable.ic_circle_check, "tasks", tasks.overdue.size + tasks.today.size + tasks.upcoming.size + tasks.someday.size)
                     Item("PDFs", R.drawable.ic_file_text, "pdfs")
                     Item("Pinned", R.drawable.ic_pin, "pinned", listFor("pinned", all).size)
                     Item("Archive", R.drawable.ic_archive, "archive", listFor("archive", all).size)
@@ -362,7 +362,7 @@ fun NoteList(
                                         "pinned" -> "Pinned"
                                         "archive" -> "Archive"
                                         "daily" -> "Today"
-                                        "tasks" -> "Tasks"
+                                        "tasks" -> "To-dos"
                                         "pdfs" -> "PDFs"
                                         else -> tag?.let { "#$it" } ?: "Notes"
                                     },
@@ -375,7 +375,7 @@ fun NoteList(
                                         syncedAt == 0L -> "Not synced yet"
                                         else -> "Synced ${ago(syncedAt)}"
                                     },
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         },
@@ -453,7 +453,7 @@ fun NoteList(
                     if (tabs) ShortNavigationBar(Modifier.onSizeChanged { barHeight = it.height }) {
                         listOf(
                             Triple("all", "Notes", R.drawable.ic_library), Triple("daily", "Today", R.drawable.ic_calendar_days),
-                            Triple("tasks", "Tasks", R.drawable.ic_circle_check), Triple("pdfs", "PDFs", R.drawable.ic_file_text),
+                            Triple("tasks", "To-dos", R.drawable.ic_circle_check), Triple("pdfs", "PDFs", R.drawable.ic_file_text),
                         ).forEach { (key, label, icon) ->
                             // Notebooks, tags, Pinned and Archive are lists of notes too.
                             val on = if (key == "all") view !in listOf("daily", "tasks", "pdfs") else view == key

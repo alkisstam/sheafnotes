@@ -157,7 +157,7 @@ class TasksWidget : GlanceAppWidget() {
             val g = groupTasks(liveNotes(notes).flatMap { it.facts.tasks }, dateKey())
             val rows = listOf("Overdue" to g.overdue, "Today" to g.today, "Upcoming" to g.upcoming, "No date" to g.someday)
                 .filter { it.second.isNotEmpty() }.flatMap { (k, v) -> listOf(k) + v }
-            WidgetFrame("Tasks", null, "", null, "No open tasks", rows) { r ->
+            WidgetFrame("To-dos", null, "", null, "No open to-dos", rows) { r ->
                 if (r is String) Header(r) else {
                     val t = r as TaskRef
                     GRow(GlanceModifier.gFillMaxWidth(), verticalAlignment = GAlignment.CenterVertically) {

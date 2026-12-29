@@ -35,7 +35,7 @@ fun welcomeNote(today: String = dateKey()): JSONObject {
             bullet(t("Select", "bold"), t(" in the list menu picks several notes at once, to share, export or move them together.")),
         ),
         h("Get things done"),
-        p(t("To-dos in any note also appear in Tasks, grouped by due date. Tap a to-do's date to change it or add a reminder.")),
+        p(t("To-dos in any note also appear in the To-dos list, grouped by due date. Tap a to-do's date to change it or add a reminder.")),
         node(
             "taskList",
             task("Tick this one off", today),
