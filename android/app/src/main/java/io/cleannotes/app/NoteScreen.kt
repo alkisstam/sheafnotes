@@ -1,5 +1,7 @@
 package io.cleannotes.app
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.material3.HorizontalDivider
 import java.time.format.FormatStyle
 import java.time.format.DateTimeFormatter
 import java.time.ZoneId
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.LaunchedEffect
@@ -45,7 +46,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Surface
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButtonDefaults
@@ -234,6 +234,7 @@ fun NoteMenu(
         if (!daily) MenuItem(if (note.archivedAt != null) "Unarchive" else "Archive", {
             act { app.updateNote(id) { j, now -> j.put("archivedAt", if (note.archivedAt != null) JSONObject.NULL else now) } }
         }, if (note.archivedAt != null) R.drawable.ic_archive_restore else R.drawable.ic_archive)
+        if (onSelect != null || !daily) HorizontalDivider()
         if (onLinkNote != null) MenuItem("Link to note", { onDismiss(); onLinkNote() }, R.drawable.ic_file_symlink)
         if (!daily) MenuItem("Move into note…", { onDismiss(); nesting = true }, R.drawable.ic_file_input)
         if (note.parentId != null) {
@@ -244,6 +245,7 @@ fun NoteMenu(
         if (!daily) MenuItem("Move to notebook", { onDismiss(); moving = true }, R.drawable.ic_folder_input)
         MenuItem("Background color", { onDismiss(); coloring = true }, R.drawable.ic_palette)
         MenuItem(if (linkedReminder(live, id) != null) "Edit reminder" else "Add reminder", { onDismiss(); before { onRemind(id) } }, R.drawable.ic_bell)
+        HorizontalDivider()
         if (onShare != null) MenuItem("Share", { onDismiss(); sharing = true }, R.drawable.ic_share_2)
         if (onExport != null) MenuItem("Export", { onDismiss(); exporting = true }, R.drawable.ic_download)
         if (note.kind == "note") {
@@ -262,6 +264,7 @@ fun NoteMenu(
                 before { if (ready) app.scope.launch { run() } else unlocking = run }
             }, if (locked) R.drawable.ic_lock_open else R.drawable.ic_lock)
         }
+        HorizontalDivider()
         MenuItem("Move to Trash", {
             onDismiss()
             before { app.scope.launch { app.trashNote(id); app.trashed.emit(listOf(id)) }; onTrashed() }
@@ -271,7 +274,13 @@ fun NoteMenu(
     if (centered) {
         if (expanded) Dialog(onDismiss) {
             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.width(IntrinsicSize.Max).widthIn(min = 240.dp).padding(vertical = 8.dp)) { items() }
+                Column(Modifier.width(280.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+                    Text(
+                        note.title.ifBlank { note.date?.let(::longDate) ?: "Untitled" }, Modifier.padding(24.dp, 12.dp).semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                    items()
+                }
             }
         }
     } else Menu(expanded, onDismiss) {

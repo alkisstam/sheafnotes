@@ -148,7 +148,7 @@ export function ReminderRow({ r, active, sel: given }: { r: ReminderItem; active
         <button type="button" className="reminder-row-open">
           <span className="reminder-row-title">{r.title}{r.favorite && <Star size={12} className="reminder-fav" />}</span>
           <span className="reminder-row-meta" data-late={isLate(r, new Date())}>
-            {r.allDay ? dueLabel(dateKey(r.at)) : atLabel(r.at)}
+            {isLate(r, new Date()) && 'Overdue · '}{r.allDay ? dueLabel(dateKey(r.at)) : atLabel(r.at)}
             {r.repeat && <Repeat size={11} aria-label={`Repeats ${r.repeat}`} />}
           </span>
         </button>

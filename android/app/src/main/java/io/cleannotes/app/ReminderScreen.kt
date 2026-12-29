@@ -1,5 +1,6 @@
 package io.cleannotes.app
 
+import androidx.compose.material3.Button
 import android.widget.Toast
 import android.content.Context
 import androidx.compose.ui.semantics.semantics
@@ -92,7 +93,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -450,10 +450,9 @@ private fun ReminderForm(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             shadowElevation = 6.dp,
         ) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp).height(48.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = cancel, Modifier.width(96.dp)) { Text("Cancel", fontWeight = FontWeight.SemiBold) }
-                VerticalDivider(Modifier.height(20.dp))
-                TextButton(onClick = { if (chosen.toString() != was) allowReminders(save) else save() }, Modifier.width(96.dp), enabled = title.isNotBlank()) { Text("Save", fontWeight = FontWeight.SemiBold) }
+                Button(onClick = { if (chosen.toString() != was) allowReminders(save) else save() }, Modifier.width(96.dp), enabled = title.isNotBlank()) { Text("Save", fontWeight = FontWeight.SemiBold) }
             }
         }
     }
@@ -652,7 +651,10 @@ private fun Wheel(count: Int, value: Int, name: String, loop: Boolean, style: Te
     LazyColumn(spoken.height(row * 3).width(if (loop) 88.dp else 64.dp), state, flingBehavior = rememberSnapFlingBehavior(state)) {
         items(total) { i ->
             val v = valueAt(i)
-            Box(Modifier.height(row).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.height(row).fillMaxWidth().clickable(interactionSource = null, indication = null, enabled = v in 0 until count) { scope.launch { state.animateScrollToItem(i - 1) } },
+                contentAlignment = Alignment.Center,
+            ) {
                 if (v in 0 until count) Text(
                     label(v),
                     Modifier.graphicsLayer { val on = i == centre; alpha = if (on) 1f else 0.35f; scaleX = if (on) 1f else 0.8f; scaleY = scaleX },

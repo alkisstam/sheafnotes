@@ -1,5 +1,9 @@
 package io.cleannotes.app
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
@@ -252,6 +256,10 @@ fun NoteList(
     BackHandler(fabOpen && !drawer.isOpen) { fabOpen = false }
     // Wide screens keep the sidebar open beside the list, as the web does; phones slide it in.
     val wide = sidebar && with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= SIDEBAR_WIDTH
+    val tabs = !wide && !searching && !selecting && !remindersSelecting
+    var barHeight by remember { mutableIntStateOf(0) }
+    // What floats outside the Scaffold sits on the bar, or on the system's own when there is none.
+    val floor = if (tabs) Modifier.padding(bottom = with(LocalDensity.current) { barHeight.toDp() }) else Modifier.navigationBarsPadding()
     val openNote = LocalOpenNote.current
     val motion = MaterialTheme.motionScheme
     // These float over the message bar, so they move off its Undo themselves.
@@ -440,6 +448,19 @@ fun NoteList(
                         },
                     )
                 },
+                bottomBar = {
+                    // Search and select mode take the whole pane, so the bar steps aside.
+                    if (tabs) ShortNavigationBar(Modifier.onSizeChanged { barHeight = it.height }) {
+                        listOf(
+                            Triple("all", "Notes", R.drawable.ic_library), Triple("daily", "Today", R.drawable.ic_calendar_days),
+                            Triple("tasks", "Tasks", R.drawable.ic_circle_check), Triple("pdfs", "PDFs", R.drawable.ic_file_text),
+                        ).forEach { (key, label, icon) ->
+                            // Notebooks, tags, Pinned and Archive are lists of notes too.
+                            val on = if (key == "all") view !in listOf("daily", "tasks", "pdfs") else view == key
+                            ShortNavigationBarItem(on, { onView(key) }, { Icon(painterResource(icon), null) }, { Text(label, maxLines = 1) })
+                        }
+                    }
+                },
                 snackbarHost = { SnackbarHost(snackbar) },
             ) { pad ->
                 val pull = rememberPullToRefreshState()
@@ -552,7 +573,7 @@ fun NoteList(
                                             }
                                         }
                                         if (selecting) Tick(note.id in selected.orEmpty())
-                                        NoteMenu(app, note, all, pressed, { pressed = false }, { it() }, {}, onRemindNote, centered = true, onSelect = { selected = listOf(note.id) })
+                                        NoteMenu(app, note, all, pressed, { pressed = false }, { it() }, {}, onRemindNote, centered = true, onExport = { f -> exportNotes(listOf(note.id), f) }, onShare = { f -> shareNotes(app, context, listOf(note.id), f) }, onSelect = { selected = listOf(note.id) })
                                     }
                                 }
                             }
@@ -585,7 +606,7 @@ fun NoteList(
                                 )
                             }
                             if (selecting) Tick(note.id in selected.orEmpty())
-                            NoteMenu(app, note, all, pressed, { pressed = false }, { it() }, {}, onRemindNote, centered = true, onSelect = { selected = listOf(note.id) })
+                            NoteMenu(app, note, all, pressed, { pressed = false }, { it() }, {}, onRemindNote, centered = true, onExport = { f -> exportNotes(listOf(note.id), f) }, onShare = { f -> shareNotes(app, context, listOf(note.id), f) }, onSelect = { selected = listOf(note.id) })
                             }
                             HorizontalDivider()
                             }
@@ -648,12 +669,12 @@ fun NoteList(
             // Outside the Scaffold, so the dim behind an open + menu covers the top bar too.
             FabScrim(fabOpen) { fabOpen = false }
             if (todayPill && !searching && !remindersSelecting) androidx.compose.animation.AnimatedVisibility(
-                pillShown.value, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp).offset { IntOffset(0, -lift.roundToPx()) },
+                pillShown.value, Modifier.align(Alignment.BottomCenter).then(floor).padding(bottom = 16.dp).offset { IntOffset(0, -lift.roundToPx()) },
                 enter = androidx.compose.animation.slideInVertically(motion.defaultSpatialSpec()) { it * 2 },
                 exit = androidx.compose.animation.slideOutVertically(motion.defaultSpatialSpec()) { it * 2 },
             ) { TodayPill(app, month = true) }
             if (!searching && !selecting && notesHere) {
-                Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).offset { IntOffset(0, -lift.roundToPx()) }) {
+                Box(Modifier.align(Alignment.BottomEnd).then(floor).padding(16.dp).offset { IntOffset(0, -lift.roundToPx()) }) {
                     MorphFab(fabOpen, { fabOpen = it }, Modifier.noteBounds(from.value.takeIf { it.endsWith("|fab") }, 16.dp)) {
                         if (notesHere) FabAction("New note", R.drawable.ic_square_pen) { fabOpen = false; onNew(current?.id, tag) }
                         FabAction("Add reminder", R.drawable.ic_bell) { fabOpen = false; from.value = "rem:new|fab"; onNewReminder(null, null) }

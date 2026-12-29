@@ -24,12 +24,17 @@ const remindLabel = (at?: string | null) =>
 /** The note actions shared by the three-dots menu and the list's right-click menu. */
 export function noteMenuItems(note: Note, editor: Editor | null, reminded = false): MenuItem[] {
   const isDaily = note.kind === 'daily';
-  return [
+  const groups: MenuItem[][] = [[
     { label: 'New note', icon: <Plus size={14} />, run: () => void createNote() },
     ...(!isDaily
       ? [
           { label: 'New sub-note', icon: <FilePlus size={14} />, run: () => void createSubNote(note.id) },
           ...(!note.locked ? [{ label: 'Duplicate', icon: <Copy size={14} />, run: () => void duplicateNote(note.id) }] : []),
+        ]
+      : []),
+  ], [
+    ...(!isDaily
+      ? [
           {
             label: note.pinned ? 'Unpin' : 'Pin to top',
             icon: note.pinned ? <PinOff size={14} /> : <Pin size={14} />,
@@ -41,6 +46,7 @@ export function noteMenuItems(note: Note, editor: Editor | null, reminded = fals
     ...(editor ? [{ label: 'Link to note', icon: <FileSymlink size={14} />, run: () => linkToNote(editor) }] : []),
     { label: 'Background color', icon: <Palette size={14} />, run: () => store.getState().setDialog({ kind: 'noteColor', noteIds: [note.id] }) },
     ...(note.kind !== 'reminder' ? [{ label: reminded ? 'Edit reminder' : 'Add reminder', icon: <Bell size={14} />, run: () => void remindNote(note.id) }] : []),
+  ], [
     ...(shareFormats().length ? [{ label: 'Share', icon: <Share2 size={14} />, run: () => store.getState().setDialog({ kind: 'export', noteIds: [note.id], mode: 'share' }) }] : []),
     { label: 'Export', icon: <Download size={14} />, run: () => store.getState().setDialog({ kind: 'export', noteIds: [note.id], mode: 'save' }) },
     ...(canLock(note)
@@ -55,8 +61,10 @@ export function noteMenuItems(note: Note, editor: Editor | null, reminded = fals
           run: () => void patchNote(note.id, { archivedAt: note.archivedAt ? null : Date.now() }),
         }]
       : []),
+  ], [
     { label: 'Move to Trash', icon: <Trash2 size={14} />, danger: true, run: () => void trashNote(note.id) },
-  ];
+  ]];
+  return groups.flatMap((g) => g.map((item, i) => (i ? item : { ...item, group: true })));
 }
 
 const PdfViewer = lazy(() => import('./PdfViewer').then((m) => ({ default: m.PdfViewer })));
@@ -442,7 +450,7 @@ function Document({ note, notes, notebooks, allTags, side }: { note: Note; notes
               label="Note actions"
               items={[
                 ...noteMenuItems(note, editor, Boolean(reminder)),
-                { label: showToolbar ? 'Hide toolbar' : 'Show toolbar', icon: <PanelTop size={14} />, run: () => store.getState().toggleToolbar() },
+                { label: showToolbar ? 'Hide toolbar' : 'Show toolbar', icon: <PanelTop size={14} />, group: true, run: () => store.getState().toggleToolbar() },
               ]}
             />
           </>

@@ -101,6 +101,7 @@ kbd { font: 500 var(--text-2xs) var(--font-mono); color: var(--ink-3); }
   display: flex; align-items: center; gap: 9px;
   border-radius: var(--radius-sm); text-align: left;
 }
+.menu hr { height: 1px; margin: var(--space-2) 9px; border: 0; background: var(--line); }
 .menu-tools { display: flex; justify-content: space-around; gap: var(--space-2); padding: var(--space-1) 0 var(--space-2); margin-bottom: var(--space-2); border-bottom: 1px dashed var(--line-strong); }
 .menu .menu-tools button { width: auto; min-width: 40px; min-height: 36px; justify-content: center; }
 .menu button:hover, .menu button:focus-visible { background: var(--hover); outline-offset: -2px; }
@@ -679,7 +680,7 @@ kbd { font: 500 var(--text-2xs) var(--font-mono); color: var(--ink-3); }
 .agenda-head small { font-size: var(--text-2xs); color: var(--ink-3); }
 .agenda-head strong { font-size: var(--text-md); font-weight: 500; }
 .agenda-head[data-today='true'], .agenda-head[data-today='true'] small { color: var(--accent); }
-.agenda-allday { border-bottom: 1px solid var(--line); }
+.agenda-allday { flex: none; max-height: 40vh; overflow-y: auto; border-bottom: 1px solid var(--line); }
 .agenda-allday .agenda-gutter { padding-top: var(--space-4); }
 .agenda-allday-cell { position: relative; min-height: 30px; padding: 3px; display: flex; flex-direction: column; gap: var(--space-1); border-left: 1px solid var(--line); cursor: pointer; }
 .agenda-allday-add { position: absolute; inset: 0; }
@@ -696,20 +697,29 @@ kbd { font: 500 var(--text-2xs) var(--font-mono); color: var(--ink-3); }
 .agenda-slot:hover { background: var(--hover); }
 .agenda-item { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); background: var(--raised); box-shadow: 0 0 0 1px var(--line); font-size: var(--text-xs); cursor: default; }
 .agenda-item > button { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--space-3); text-align: left; }
-.agenda-item > button span, .agenda-item > button:only-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.agenda-item > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .agenda-item small { display: inline-flex; align-items: center; gap: 3px; flex: none; color: var(--ink-3); font: 400 var(--text-2xs) var(--font-mono); }
 .agenda-item .task-check { width: 14px; height: 14px; margin: 0; }
 .agenda-item .task-check input { inset: -5px; width: 24px; height: 24px; }
 .agenda-allday .agenda-item { min-height: 24px; }
-.agenda-allday .agenda-item > button { align-self: stretch; }
+.agenda-allday .agenda-item > button { align-self: stretch; align-items: center; }
 .agenda-item[data-done='true'] { color: var(--ink-3); }
 .agenda-event[data-done='true'] { border-left-color: var(--line-strong); }
 .agenda-item[data-done='true'] > button span { text-decoration: line-through; }
-.agenda-allday .agenda-item > button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .agenda-event { position: absolute; margin-top: 1px; border-left: 3px solid var(--accent); z-index: 1; }
 .agenda-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 2; pointer-events: none; }
 .agenda-now::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .agenda[data-mode='week'] .agenda-item small { display: none; }
+.agenda[data-mode='week'] .agenda-allday .agenda-item span:only-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; hyphens: auto; line-height: 1.3; }
+/* Without room for both, the title keeps its place; the day view has the tick. */
+.agenda-allday-cell, .agenda-col { container-type: inline-size; }
+@container (max-width: 80px) { .agenda-item .task-check { display: none; } }
+@media (hover: none) {
+  .agenda-item .task-check { margin: 0 var(--space-5) 0 var(--space-4); }
+  .agenda-item .task-check input { inset: -13px auto auto -14px; width: 44px; height: 40px; }
+  .agenda-allday .agenda-item { min-height: 40px; }
+  @container (max-width: 112px) { .agenda-item .task-check { display: none; } }
+}
 .agenda-add {
   position: fixed; z-index: 60; width: 260px; padding: var(--space-5);
   display: flex; flex-direction: column; gap: var(--space-4);
