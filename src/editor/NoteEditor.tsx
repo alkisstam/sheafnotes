@@ -384,15 +384,16 @@ const formatButtons = (editor: Editor) => [
   { label: 'Highlight', icon: Highlighter, active: 'highlight', run: () => editor.chain().focus().toggleHighlight().run() },
 ];
 
-/** The screen area below the formatting toolbar, read fresh each time Floating UI positions a menu. */
+/** The screen area beside the formatting toolbar, below it or above it where a host docks it at the bottom, read fresh each time Floating UI positions a menu. */
 const toolbarEdge = (editor: Editor) => ({
   x: 0,
-  get y() {
+  get bar() {
     const bar = editor.view.dom.parentElement?.previousElementSibling;
-    return bar?.classList.contains('editor-toolbar') ? bar.getBoundingClientRect().bottom : 0;
+    return bar?.classList.contains('editor-toolbar') ? { rect: bar.getBoundingClientRect(), docked: getComputedStyle(bar).position === 'fixed' } : null;
   },
+  get y() { return this.bar && !this.bar.docked ? this.bar.rect.bottom : 0; },
   get width() { return innerWidth; },
-  get height() { return innerHeight; },
+  get height() { return this.bar?.docked ? this.bar.rect.top : innerHeight; },
 });
 
 function Toolbar({ editor, items }: { editor: Editor; items: SlashItem[] }) {

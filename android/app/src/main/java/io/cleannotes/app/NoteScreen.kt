@@ -1,5 +1,10 @@
 package io.cleannotes.app
 
+import java.time.format.FormatStyle
+import java.time.format.DateTimeFormatter
+import java.time.ZoneId
+import java.time.Instant
+import androidx.compose.foundation.layout.heightIn
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +26,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.input.ImeAction
-import org.json.JSONArray
 import org.json.JSONObject
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -91,7 +95,6 @@ fun NoteScreen(
     val first = remember(id) { runBlocking { app.db.dao().note(id).first() } }
     val note by remember(id) { app.db.dao().note(id) }.collectAsStateWithLifecycle(first)
     val notebooks by remember { app.db.dao().liveNotebooks() }.collectAsStateWithLifecycle(emptyList())
-    val path = remember(live, notebooks, note?.parentId, note?.notebookId) { note?.let { notePath(it, live, notebooks).toString() } }
     val view = remember(id) { NoteViewState() }
     val unlocked by app.lock.unlocked.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
@@ -145,6 +148,18 @@ fun NoteScreen(
                                 IconButton(onClick = { go(-1) }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_left), "Previous day") }
                                 IconButton(onClick = { go(1) }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_right), "Next day") }
                             }
+                        } else note?.let { n ->
+                            // Where the note lives: the note it is under, which opens, or else its notebook.
+                            val parent = live.find { it.id == n.parentId }
+                            val place = parent?.title?.ifBlank { "Untitled" } ?: notebooks.find { it.id == n.notebookId }?.name?.ifBlank { "Untitled" }
+                            if (place != null) Row(
+                                Modifier.clip(CircleShape).then(if (parent != null) Modifier.clickable { view.onOpenNote?.invoke(parent.id) } else Modifier).heightIn(min = 48.dp).padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                val color = MaterialTheme.colorScheme.onSurfaceVariant
+                                Icon(painterResource(if (parent != null) R.drawable.ic_corner_left_up else R.drawable.ic_book_open), if (parent != null) "Open parent note" else "Notebook", Modifier.size(16.dp), tint = color)
+                                Text(place, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     },
                     navigationIcon = { IconButton(onClick = back, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_left), "Back") } },
@@ -161,13 +176,14 @@ fun NoteScreen(
                 Column(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize().imePadding()) {
                     val openable = remember(n.raw, unlocked) { app.lock.isOpenable(n) }
                     if (!openable) LockedPanel(app, Modifier.weight(1f))
-                    else NoteView(app, n, view, pdf, path, remember(live, id) { linkedReminder(live, id)?.facts?.remindAt?.toString() }, Modifier.weight(1f).fillMaxWidth(), side)
+                    else NoteView(app, n, view, pdf, remember(live, id) { linkedReminder(live, id)?.facts?.remindAt?.toString() }, Modifier.weight(1f).fillMaxWidth(), side)
                 }
             }
         }
         // Outside the Scaffold, so the dim behind an open + menu covers the top bar too.
         FabScrim(adding) { adding = false }
-        Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) {
+        // With a physical keyboard the formatting bar and this show together, so it moves up.
+        Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(bottom = if (hasKeyboard()) 56.dp else 0.dp).padding(16.dp)) {
             // Out of the way while typing, and over the PDF viewer or an open image.
             if (!viewing && !WindowInsets.isImeVisible) MorphFab(adding, { adding = it }) {
                 // A sub-note keeps this note, so only leaving for a sibling may discard it.
@@ -258,7 +274,15 @@ fun NoteMenu(
                 Column(Modifier.width(IntrinsicSize.Max).widthIn(min = 240.dp).padding(vertical = 8.dp)) { items() }
             }
         }
-    } else Menu(expanded, onDismiss) { items() }
+    } else Menu(expanded, onDismiss) {
+        items()
+        val at = { ms: Long -> Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()) }
+        Text(
+            "Created ${at(note.facts.createdAt).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}\n" +
+                "Last edited ${at(note.updatedAt).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))}",
+            Modifier.padding(24.dp, 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     unlocking?.let { job ->
         UnlockDialog(app) { ok ->
             unlocking = null
@@ -290,20 +314,6 @@ fun NoteMenu(
     if (moving) {
         NotebookPicker("Move to notebook", notebooks, { note.notebookId == it?.id }, { target -> moving = false; before { app.scope.launch { app.moveNote(id, target) } } }, { moving = false })
     }
-}
-
-/** Breadcrumb for the note page: its notebook's name, or null, and the notes it is nested under, outermost first. */
-fun notePath(note: NoteRow, live: List<NoteRow>, notebooks: List<NotebookRow>): JSONObject {
-    val parents = mutableListOf<JSONObject>()
-    val seen = mutableSetOf(note.id)
-    var p = live.find { it.id == note.parentId }
-    while (p != null && seen.add(p.id)) {
-        parents.add(0, JSONObject().put("id", p.id).put("title", p.title))
-        val up = p.parentId
-        p = live.find { it.id == up }
-    }
-    val book = notebooks.find { it.id == note.notebookId }
-    return JSONObject().put("notebook", book?.name ?: JSONObject.NULL).put("parents", JSONArray(parents))
 }
 
 @Composable

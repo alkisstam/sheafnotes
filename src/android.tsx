@@ -14,12 +14,11 @@ import { db, uid, writeListeners } from './lib/db';
 import { imageIdsIn, pdfIdsIn } from './lib/doc';
 import { blobSaver } from './lib/files';
 import { noteBg, noteTone } from './lib/colors';
-import { fullDate, fullDateTime } from './lib/dates';
 import { exportHost, exportNotes, type ExportFormat } from './lib/export';
 import { currentEditor, editorHooks, formatMenu, insertIntoEditor, linkToNote, NoteEditor, noteLinks, sharedFiles } from './editor/NoteEditor';
 import { viewerHooks } from './editor/ImageBlock';
 import { dueHooks } from './editor/TaskItemDue';
-import { Boundary, Crumbs } from './components/EditorPane';
+import { Boundary } from './components/EditorPane';
 import { Bell } from 'lucide-react';
 import { store, useStore, type PdfTarget } from './lib/store';
 import type { Note, NoteImage, PdfFile } from './lib/types';
@@ -35,19 +34,12 @@ interface Payload {
   colors?: Record<string, string> | null;
   /** A PDF to show as the note opens, from the app's PDFs list or a search hit. */
   pdf?: PdfTarget | null;
-  /** For the breadcrumb, since this page only holds the open note. */
-  path?: Path;
   /** The attached reminder's time, for the bell pill. */
   remindAt?: string | null;
   /** A note just made, to start typing in. */
   focusTitle?: boolean;
   /** The note is locked in the app, and arrives decrypted. */
   secret?: boolean;
-}
-
-interface Path {
-  notebook: string | null;
-  parents: { id: string; title: string }[];
 }
 
 /** Added by the Android app, and only for this page's origin. */
@@ -164,7 +156,7 @@ const remindLabel = (at: string) =>
   new Date(at).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 // remindAt is the time of the reminder attached to this note, which lives in a note of its own.
-function Page({ id, path, remindAt }: { id: string; path: Path | null; remindAt: string | null }) {
+function Page({ id, remindAt }: { id: string; remindAt: string | null }) {
   const note = useLiveQuery(() => db.notes.get(id), [id]);
   const [title, setTitle] = useState<string | null>(null);
   useEffect(() => {
@@ -176,14 +168,6 @@ function Page({ id, path, remindAt }: { id: string; path: Path | null; remindAt:
     // The body never scrolls (the web app scrolls inside its panes), so this needs the full height to scroll itself.
     <div className="doc-scroll" data-color={bg ? '' : undefined} data-tone={noteTone(note.color)} style={{ height: '100%', ...(bg && { '--note-bg': bg }) } as React.CSSProperties}>
       <article className="doc">
-        {path && note.kind !== 'daily' && (
-          <Crumbs
-            notebook={path.notebook !== null ? { name: path.notebook } : null}
-            parents={path.parents}
-            title={title ?? note.title}
-            onParent={(parent) => CleanNotes.postMessage(JSON.stringify({ type: 'openNote', id: parent }))}
-          />
-        )}
         <textarea
           ref={(el) => {
             if (!el || !focusNew) return;
@@ -212,34 +196,35 @@ function Page({ id, path, remindAt }: { id: string; path: Path | null; remindAt:
             }
           }}
         />
-        <div className="doc-dates">Created {fullDate(note.createdAt)} · Last edited {fullDateTime(note.updatedAt)}</div>
-        <button
-          type="button"
-          className="doc-tags"
-          onClick={() => {
-            (document.activeElement as HTMLElement | null)?.blur();
-            CleanNotes.postMessage(JSON.stringify({ type: 'tags' }));
-          }}
-        >
-          {note.tags.map((t) => (
-            <span key={t} className="tag-chip">
-              {t}
-            </span>
-          ))}
-          <span className="doc-tags-add">Add tags</span>
-        </button>
-        <button
-          type="button"
-          className="doc-remind"
-          data-past={remindAt ? new Date(remindAt).getTime() < Date.now() : undefined}
-          onClick={() => {
-            (document.activeElement as HTMLElement | null)?.blur();
-            CleanNotes.postMessage(JSON.stringify({ type: 'remind' }));
-          }}
-        >
-          <Bell size={13} />
-          {remindAt ? remindLabel(remindAt) : 'Add reminder'}
-        </button>
+        <div className="doc-meta">
+          <button
+            type="button"
+            className="doc-tags"
+            onClick={() => {
+              (document.activeElement as HTMLElement | null)?.blur();
+              CleanNotes.postMessage(JSON.stringify({ type: 'tags' }));
+            }}
+          >
+            {note.tags.map((t) => (
+              <span key={t} className="tag-chip">
+                {t}
+              </span>
+            ))}
+            <span className="doc-tags-add">Add tags</span>
+          </button>
+          <button
+            type="button"
+            className="doc-remind"
+            data-past={remindAt ? new Date(remindAt).getTime() < Date.now() : undefined}
+            onClick={() => {
+              (document.activeElement as HTMLElement | null)?.blur();
+              CleanNotes.postMessage(JSON.stringify({ type: 'remind' }));
+            }}
+          >
+            <Bell size={13} />
+            {remindAt ? remindLabel(remindAt) : 'Add reminder'}
+          </button>
+        </div>
         <NoteEditor note={note} />
       </article>
       <PdfLayer />
@@ -300,6 +285,7 @@ let history = '';
 editorHooks.onChange = (e) => {
   const next = JSON.stringify({ type: 'history', undo: e.can().undo(), redo: e.can().redo() });
   if (next !== history) CleanNotes.postMessage((history = next));
+  if (e.state.selection.empty) keepCaret(e);
 };
 w.cnUndo = () => currentEditor()?.commands.undo();
 w.cnRedo = () => currentEditor()?.commands.redo();
@@ -318,13 +304,14 @@ addEventListener(
   true,
 );
 
-// The keyboard shrinks the page; keep the caret above it.
-addEventListener('resize', () => {
-  const e = currentEditor();
+// Keeps the caret above the formatting bar, which sits on the keyboard.
+function keepCaret(e: ReturnType<typeof currentEditor>) {
   if (!e?.isFocused) return;
   const gap = e.view.coordsAtPos(e.state.selection.head).bottom - (innerHeight - 96);
   if (gap > 0) document.querySelector('.doc-scroll')?.scrollBy({ top: gap });
-});
+}
+// The keyboard shrinks the page.
+addEventListener('resize', () => keepCaret(currentEditor()));
 // The app's + menu picks files natively, since a page may only open its own file chooser from a tap inside it.
 w.cnInsertPicked = async (picked) => {
   const files = await Promise.all(picked.map(async ({ url, name, type }) => new File([await (await fetch(url)).blob()], name, { type })));
@@ -345,7 +332,7 @@ w.cnClosePdf = () => store.getState().setPdf(null);
 w.cnAck = () => acks.shift()?.();
 
 // Called by the app on open and whenever its copy changes. The page's own database is only a cache for this note.
-w.cnLoad = async ({ note, images, files, dark, deviceFonts, colors, pdf, path, remindAt, focusTitle, secret }) => {
+w.cnLoad = async ({ note, images, files, dark, deviceFonts, colors, pdf, remindAt, focusTitle, secret }) => {
   // A locked note arrives decrypted; keep it out of the plaintext journal.
   setJournalOff(Boolean(secret));
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -386,8 +373,8 @@ w.cnLoad = async ({ note, images, files, dark, deviceFonts, colors, pdf, path, r
     }
   });
   if (opening) store.getState().setPdf(pdf ?? null);
-  // Rendered on every load too, so a renamed parent or notebook shows in the breadcrumb.
-  root.render(<Page key={note.id} id={note.id} path={path ?? null} remindAt={remindAt ?? null} />);
+  // Rendered on every load too, so a changed reminder shows.
+  root.render(<Page key={note.id} id={note.id} remindAt={remindAt ?? null} />);
 };
 
 // Saves pending keystrokes and hands the note to the app before it closes this page.
