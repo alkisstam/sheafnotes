@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.10.0 — 2026-12-29
+
+### Changed
+- Settings is easier to scan: section names on the left, controls lined up on the right. The title and Close button stay in view while scrolling.
+- On phones, the arrows that fold sub-notes are easier to tap.
+
+### Fixed
+- An open note with a color stands out in the list.
+- The keyboard focus ring on a note in the list is no longer cut off by the note below it.
+- Titles, fold arrows and select circles in the list line up.
+
 ## 1.9.0 — 2026-12-29
 
 ### Added
