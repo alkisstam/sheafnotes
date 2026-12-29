@@ -525,16 +525,18 @@ function Settings({ close }: { close: () => void }) {
           ) : (
             <button type="button" className="btn" onClick={() => void askToUnlock()}>Set password</button>
           )}
-          <label className="settings-inline">
-            <span>Lock again after</span>
-            <select value={lock?.after ?? LOCK_AFTER_DEFAULT} onChange={(e) => void setLockAfter(Number(e.target.value))}>
-              <option value={1}>1 minute</option>
-              <option value={5}>5 minutes</option>
-              <option value={15}>15 minutes</option>
-              <option value={60}>1 hour</option>
-              <option value={0}>Only when I lock</option>
-            </select>
-          </label>
+          {lock?.set && (
+            <label className="settings-inline">
+              <span>Lock again after</span>
+              <select value={lock.after} onChange={(e) => void setLockAfter(Number(e.target.value))}>
+                <option value={1}>1 minute</option>
+                <option value={5}>5 minutes</option>
+                <option value={15}>15 minutes</option>
+                <option value={60}>1 hour</option>
+                <option value={0}>Only when I lock</option>
+              </select>
+            </label>
+          )}
         </div>
         <p className="dialog-hint">
           Locked notes are encrypted with AES-256. Their titles, tags and notebooks stay visible, and their attached PDFs and images are not encrypted. If you forget the password, locked notes cannot be recovered.
