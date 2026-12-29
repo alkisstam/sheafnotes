@@ -407,7 +407,7 @@ kbd { font: 500 var(--text-2xs) var(--font-mono); color: var(--ink-3); }
 .reminder-card { padding: var(--space-7) 18px var(--space-3); border-radius: var(--radius-xl); background: var(--hover); }
 .reminder-title { width: 100%; padding: var(--space-2) 0 var(--space-5); border: 0; background: none; font: var(--weight-display) var(--text-xl)/1.25 var(--font-display); letter-spacing: -0.015em; }
 .reminder-title::placeholder { color: var(--ink-3); opacity: 0.7; }
-.reminder-title:focus-visible, .reminder-todo input:focus-visible, .reminder-option :is(input, select, button):focus-visible { outline: none; }
+.reminder-title:focus-visible, .reminder-todo input:focus-visible { outline: none; }
 .reminder-todos { display: flex; flex-direction: column; gap: var(--space-1); padding-bottom: var(--space-4); }
 .reminder-todo { display: flex; align-items: center; gap: var(--space-5); min-height: 30px; }
 .reminder-todo .task-check { margin-top: 0; }
