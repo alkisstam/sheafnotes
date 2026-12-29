@@ -55,7 +55,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.material3.TextField
@@ -95,11 +94,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -158,7 +157,7 @@ fun NoteList(
     view: String,
     all: List<NoteRow>,
     listState: LazyListState,
-    gridState: LazyGridState,
+    gridState: LazyStaggeredGridState,
     dailyDay: MutableState<String>,
     onView: (String) -> Unit,
     onSync: () -> Unit,
@@ -508,49 +507,33 @@ fun NoteList(
                             shutNotes = if (id in shutNotes) shutNotes - id else shutNotes + id
                             ui.edit { putStringSet("collapsedNotes", shutNotes) }
                         }
+                        // Pinned notes stand apart from the rest; 0 when there is nothing to separate.
+                        val rest = if (rows[0].note.pinned) rows.indexOfFirst { it.depth == 0 && !it.note.pinned }.coerceAtLeast(0) else 0
+                        val endRoom = if (selecting) PILL_ROOM else if (notesHere) FAB_ROOM else 12.dp
                         if (grid) {
-                            // Null is an empty cell, so a sibling group ending mid-row doesn't share it with the next group.
-                            val cells = buildList<Nested<NoteRow>?> {
-                                var half = false
-                                var group: String? = null
-                                for (r in rows) {
-                                    val g = if (r.depth == 0) "" else r.note.parentId
-                                    if (r.hasKids) half = false
-                                    else {
-                                        if (half && g != group) { add(null); half = false }
-                                        half = !half
-                                    }
-                                    add(r)
-                                    group = g
-                                }
-                            }
-                            // Sub-note lines go in the left column only, or they would also run between the two cards.
-                            val left = BooleanArray(cells.size).also {
-                                var col = 0
-                                cells.forEachIndexed { i, c ->
-                                    if (c?.hasKids == true) { it[i] = true; col = 0 } else { it[i] = col == 0; col = 1 - col }
-                                }
-                            }
+                            // Null is the break after the pinned notes.
+                            val cells: List<Nested<NoteRow>?> = if (rest > 0) rows.take(rest) + null + rows.drop(rest) else rows
                             val neutral = MaterialTheme.colorScheme.outline
-                            LazyVerticalGrid(
-                                GridCells.Fixed(2), Modifier.fillMaxSize(), gridState,
-                                contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = if (selecting) PILL_ROOM else 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            LazyVerticalStaggeredGrid(
+                                StaggeredGridCells.Fixed(2), Modifier.fillMaxSize(), gridState,
+                                contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = endRoom),
+                                verticalItemSpacing = 8.dp,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                items(cells.size, key = { cells[it]?.note?.id ?: "gap-$it" }, span = { GridItemSpan(if (cells[it]?.hasKids == true) maxLineSpan else 1) }) { i ->
-                                    val (note, depth, hasKids) = cells[i] ?: return@items
+                                // A note with sub-notes and the sub-notes under it take the full width, so the group stays together and in order.
+                                items(cells.size, key = { cells[it]?.note?.id ?: "break" }, span = { i -> if (cells[i].let { it == null || it.hasKids || it.depth > 0 }) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane }) { i ->
+                                    val (note, depth, hasKids) = cells[i] ?: return@items Spacer(Modifier.height(8.dp))
                                     var pressed by remember { mutableStateOf(false) }
                                     val sub = depth > 0
                                     val bg = noteColor(colors[note.id], dark)
-                                    val rails = if (left[i]) railColors(note, depth, byId, colors, dark, neutral) else emptyList()
-                                    val nextDepth = (i + 1 until cells.size).firstOrNull { left[it] && cells[it] != null }?.let { cells[it]!!.depth } ?: 0
+                                    val rails = railColors(note, depth, byId, colors, dark, neutral)
+                                    val nextDepth = cells.getOrNull(i + 1)?.depth ?: 0
                                     Box(Modifier.itemMotion(this).drawBehind {
                                         rails.forEachIndexed { k, c ->
                                             val bottom = size.height + if (nextDepth > k) 8.dp.toPx() else 0f
-                                            drawRect(c, Offset((k * 12 + 4).dp.toPx(), 0f), Size(3.dp.toPx(), bottom))
+                                            drawRect(c, Offset((k * 16 + 6).dp.toPx(), 0f), Size(3.dp.toPx(), bottom))
                                         }
-                                    }.padding(start = (depth * 12).dp)) {
+                                    }.padding(start = (depth * 16).dp)) {
                                         val on = if (selecting) note.id in selected.orEmpty() else note.id == openNote
                                         val corner by animateDpAsState(if (on) 28.dp else 16.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "cardCorner")
                                         val fill by animateColorAsState(if (on) MaterialTheme.colorScheme.secondaryContainer else bg ?: MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.motionScheme.fastEffectsSpec(), label = "cardFill")
@@ -560,43 +543,42 @@ fun NoteList(
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                     pressed = true
                                                 }
-                                            }).padding(if (sub) 12.dp else 14.dp).padding(end = if (selecting) 26.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                NoteTitle(note, hasKids, note.id !in shutNotes, { toggle(note.id) }, if (sub) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, bg != null)
+                                            }).padding(if (sub) 12.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                NoteTitle(note, hasKids, selecting, if (sub) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, bg != null, maxLines = 2)
                                                 Text(
                                                     if (note.isLocked) "Locked" else note.text.take(400).ifBlank { "No content yet" },
                                                     style = if (sub) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
                                                     color = if (bg != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    minLines = if (sub) 4 else 6,
-                                                    maxLines = if (sub) 4 else 6,
+                                                    maxLines = if (sub) 2 else if (hasKids) 3 else 6,
                                                     overflow = TextOverflow.Ellipsis,
                                                 )
                                             }
                                         }
+                                        if (hasKids) SubNotesToggle(note.id !in shutNotes, selecting, if (sub) (-2).dp else 2.dp) { toggle(note.id) }
                                         if (selecting) Tick(note.id in selected.orEmpty())
                                         NoteMenu(app, note, all, pressed, { pressed = false }, { it() }, {}, onRemindNote, centered = true, onExport = { f -> exportNotes(listOf(note.id), f) }, onShare = { f -> shareNotes(app, context, listOf(note.id), f) }, onSelect = { selected = listOf(note.id) })
                                     }
                                 }
                             }
-                        } else LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = PaddingValues(bottom = if (selecting) PILL_ROOM else 0.dp)) {
-                        items(rows, key = { it.note.id }) { (note, depth, hasKids) ->
+                        } else LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = PaddingValues(top = 4.dp, bottom = endRoom)) {
+                        itemsIndexed(rows, key = { _, r -> r.note.id }) { i, (note, depth, hasKids) ->
                             var pressed by remember { mutableStateOf(false) }
                             val bg = noteColor(colors[note.id], dark)
                             val rails = railColors(note, depth, byId, colors, dark, MaterialTheme.colorScheme.outline)
-                            // Drawn over the whole item so the line crosses the divider too.
-                            Column(Modifier.itemMotion(this).drawWithContent {
-                                drawContent()
-                                rails.forEachIndexed { k, c -> drawRect(c, Offset((k * 20 + 10).dp.toPx(), 0f), Size(3.dp.toPx(), size.height)) }
-                            }.padding(start = (depth * 20).dp)) {
+                            // Drawn on the whole item so the line crosses the space between rows too.
+                            Column(Modifier.itemMotion(this).drawBehind {
+                                rails.forEachIndexed { k, c -> drawRect(c, Offset((k * 16 + 14).dp.toPx(), 0f), Size(3.dp.toPx(), size.height)) }
+                            }.padding(start = (8 + depth * 16).dp, top = if (i > 0 && i == rest) 16.dp else 0.dp, end = 8.dp, bottom = 2.dp)) {
                             Box {
                             val on = if (selecting) note.id in selected.orEmpty() else note.id == openNote
                             val fill by animateColorAsState(if (on) MaterialTheme.colorScheme.secondaryContainer else bg ?: Color.Transparent, MaterialTheme.motionScheme.fastEffectsSpec(), label = "rowFill")
-                            Column(Modifier.fillMaxWidth().noteBounds("${note.id}|list", 0.dp).drawBehind { drawRect(fill) }.combinedClickable(onClick = { if (selecting) toggleSelected(note.id) else { from.value = "${note.id}|list"; onOpen(note.id) } }, onLongClick = {
+                            Column(Modifier.fillMaxWidth().noteBounds("${note.id}|list", 16.dp).clip(MaterialTheme.shapes.medium).drawBehind { drawRect(fill) }.combinedClickable(onClick = { if (selecting) toggleSelected(note.id) else { from.value = "${note.id}|list"; onOpen(note.id) } }, onLongClick = {
                                 if (!selecting) {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     pressed = true
                                 }
-                            }).padding(start = 16.dp, top = 12.dp, end = if (selecting) 44.dp else 16.dp, bottom = 12.dp)) {
-                                NoteTitle(note, hasKids, note.id !in shutNotes, { toggle(note.id) }, MaterialTheme.typography.bodyLarge, bg != null)
+                            }).padding(12.dp, 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                NoteTitle(note, hasKids, selecting, MaterialTheme.typography.bodyLarge, bg != null)
                                 Text(
                                     if (note.isLocked) "Locked" else note.text.replace('\n', ' ').take(170).ifBlank { "No content yet" },
                                     style = MaterialTheme.typography.bodyMedium,
@@ -605,10 +587,10 @@ fun NoteList(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            if (hasKids) SubNotesToggle(note.id !in shutNotes, selecting, (-2).dp) { toggle(note.id) }
                             if (selecting) Tick(note.id in selected.orEmpty())
                             NoteMenu(app, note, all, pressed, { pressed = false }, { it() }, {}, onRemindNote, centered = true, onExport = { f -> exportNotes(listOf(note.id), f) }, onShare = { f -> shareNotes(app, context, listOf(note.id), f) }, onSelect = { selected = listOf(note.id) })
                             }
-                            HorizontalDivider()
                             }
                         }
                         }
@@ -786,6 +768,8 @@ fun NoteList(
 }
 
 private val PILL_ROOM = 112.dp
+// The + button and its margins, so the last note scrolls clear of it.
+private val FAB_ROOM = 88.dp
 
 @Composable
 fun BoxScope.Tick(on: Boolean) {
@@ -835,19 +819,22 @@ private fun railColors(note: NoteRow, depth: Int, byId: Map<String, NoteRow>, co
     return out.asReversed()
 }
 
+/** Sits at the end of the title line, so every title starts on the same edge. */
 @Composable
-private fun NoteTitle(note: NoteRow, hasKids: Boolean, open: Boolean, onToggle: () -> Unit, style: TextStyle, colored: Boolean) = OnNoteColor(colored) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (hasKids) {
-            Icon(
-                painterResource(R.drawable.ic_chevron_down),
-                if (open) "Hide sub-notes" else "Show sub-notes",
-                Modifier.size(22.dp).turned(open).clickable(onClick = onToggle),
-            )
-        }
-        Text(note.title.ifBlank { "Untitled" }, Modifier.weight(1f, fill = false), style = style, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (note.pinned) Icon(painterResource(R.drawable.ic_pin), "Pinned", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
-        if (note.isLocked) Icon(painterResource(R.drawable.ic_lock), "Locked", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun BoxScope.SubNotesToggle(open: Boolean, selecting: Boolean, nudge: Dp, onToggle: () -> Unit) =
+    IconButton(onToggle, Modifier.align(Alignment.TopEnd).padding(end = if (selecting) 32.dp else 0.dp).offset(y = nudge)) {
+        Icon(painterResource(R.drawable.ic_chevron_down), if (open) "Hide sub-notes" else "Show sub-notes", Modifier.size(22.dp).turned(open))
+    }
+
+@Composable
+private fun NoteTitle(note: NoteRow, hasKids: Boolean, selecting: Boolean, style: TextStyle, colored: Boolean, maxLines: Int = 1) = OnNoteColor(colored) {
+    // Only the title makes room for the toggle and tick beside it; the preview below keeps the full width.
+    Row(Modifier.padding(end = (if (hasKids) 36.dp else 0.dp) + (if (selecting) 28.dp else 0.dp)), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // The icons stay on the first line of a title that wraps.
+        val mark = Modifier.size(14.dp).alignBy { it.measuredHeight * 6 / 7 }
+        Text(note.title.ifBlank { "Untitled" }, Modifier.weight(1f, fill = false).alignByBaseline(), style = style, fontWeight = FontWeight.SemiBold, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        if (note.pinned) Icon(painterResource(R.drawable.ic_pin), "Pinned", mark, tint = MaterialTheme.colorScheme.primary)
+        if (note.isLocked) Icon(painterResource(R.drawable.ic_lock), "Locked", mark, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

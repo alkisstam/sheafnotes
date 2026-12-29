@@ -8,7 +8,7 @@ import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.foundation.lazy.grid.LazyGridItemScope
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridItemScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.rememberUpdatedState
@@ -44,7 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -226,7 +226,7 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
         reminderId = "task"
     }
     val listState = rememberLazyListState()
-    val gridState = rememberLazyGridState()
+    val gridState = rememberLazyStaggeredGridState()
     // Here so the picked day survives opening a note from Daily notes.
     val dailyDay = rememberSaveable { mutableStateOf(dateKey()) }
     val paired by app.sync.paired.collectAsState()
@@ -486,7 +486,7 @@ private fun <T> movable(content: @Composable (T) -> Unit): @Composable (T) -> Un
 fun Modifier.itemMotion(item: LazyItemScope): Modifier = MaterialTheme.motionScheme.let { with(item) { animateItem(it.defaultEffectsSpec(), it.defaultSpatialSpec(), it.defaultEffectsSpec()) } }
 
 @Composable
-fun Modifier.itemMotion(item: LazyGridItemScope): Modifier = MaterialTheme.motionScheme.let { with(item) { animateItem(it.defaultEffectsSpec(), it.defaultSpatialSpec(), it.defaultEffectsSpec()) } }
+fun Modifier.itemMotion(item: LazyStaggeredGridItemScope): Modifier = MaterialTheme.motionScheme.let { with(item) { animateItem(it.defaultEffectsSpec(), it.defaultSpatialSpec(), it.defaultEffectsSpec()) } }
 
 /** True when the system's "Remove animations" (animator scale 0) is on; Compose then snaps its own animations, this covers gesture-driven ones. */
 @Composable
