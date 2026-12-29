@@ -1,5 +1,13 @@
 # Changelog — Android app
 
+## 1.13.0 — 2026-12-29
+
+### Changed
+- The notes list has rounded rows, with space between pinned notes and the rest.
+- In the grid, cards are as tall as their text, and a note with sub-notes takes the full width with its sub-notes under it. Pin and lock icons keep to the right edge of a card.
+- Settings is laid out as grouped rows, in the same order as on the web.
+- Disconnecting from the server asks first.
+
 ## 1.12.0 — 2026-12-29
 
 ### Added
