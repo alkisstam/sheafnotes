@@ -509,7 +509,7 @@ function Settings({ close }: { close: () => void }) {
         <p className="settings-stat">
           <Lock size={14} />
           <span>
-            {!lock ? '…' : !lock.set ? 'No password is set. Choose Lock note in a note\'s menu to set one.' : `${lock.count} locked ${lock.count === 1 ? 'note' : 'notes'}. ${unlocked ? 'Unlocked for now.' : 'Locked.'}`}
+            {!lock ? '…' : !lock.set ? 'No password is set.' : `${lock.count} locked ${lock.count === 1 ? 'note' : 'notes'}. ${unlocked ? 'Unlocked for now.' : 'Locked.'}`}
           </span>
         </p>
         <div className="settings-row">

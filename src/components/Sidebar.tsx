@@ -179,7 +179,7 @@ export function Sidebar({ notes, notebooks }: { notes: Note[]; notebooks: Notebo
         <div className="nav-group">
           <NavRow view={{ type: 'all' }} icon={<Library size={15} />} label="All notes" count={allCount} />
           <NavRow view={{ type: 'daily' }} icon={<CalendarDays size={15} />} label="Today" count={dueToday} onClick={() => void openDaily()} />
-          <NavRow view={{ type: 'tasks' }} icon={<CircleCheck size={15} />} label="Tasks" count={openTasks} />
+          <NavRow view={{ type: 'tasks' }} icon={<CircleCheck size={15} />} label="To-dos" count={openTasks} />
           <NavRow view={{ type: 'pdfs' }} icon={<FileText size={15} />} label="PDFs" />
           <NavRow view={{ type: 'pinned' }} icon={<Pin size={15} />} label="Pinned" count={pinnedCount} />
           <NavRow view={{ type: 'archive' }} icon={<Archive size={15} />} label="Archive" count={archiveCount} />

@@ -39,7 +39,7 @@ export default defineConfig(({ mode }) => ({
         shortcuts: [
           { name: "Today's note", url: './?open=today', icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }] },
           { name: 'New note', url: './?open=new', icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }] },
-          { name: 'Tasks', url: './?open=tasks', icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }] },
+          { name: 'To-dos', url: './?open=tasks', icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }] },
         ],
       },
       workbox: {

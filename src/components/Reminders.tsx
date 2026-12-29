@@ -3,11 +3,11 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { Lightbox, useObjectUrl } from '../editor/ImageBlock';
 import { db } from '../lib/db';
-import { deleteReminder, saveReminder, setReminderDone, patchNote, tickReminder, setTaskAttrs, trashNotes } from '../lib/actions';
+import { deleteReminders, saveReminder, setReminderDone, patchNote, tickReminder, setTaskAttrs, trashNotes } from '../lib/actions';
 import { addDays, dateKey, dueLabel, firstDayOfWeek } from '../lib/dates';
 import { importImage, looksLikeImage } from '../lib/images';
 import { askToNotify } from '../lib/notify';
-import { formatAt, isLate, nextRepeat, parseAt, scheduledSections, taskAt, topImages, type ReminderGroups, type ReminderItem } from '../lib/reminders';
+import { formatAt, isLate, isStandalone, nextRepeat, parseAt, scheduledSections, taskAt, topImages, type ReminderGroups, type ReminderItem } from '../lib/reminders';
 import { store, useStore, type ReminderEdit } from '../lib/store';
 import { extractTasks } from '../lib/tasks';
 import type { Note } from '../lib/types';
@@ -116,7 +116,7 @@ export function ReminderRow({ r, active, sel: given }: { r: ReminderItem; active
     // To-dos have no favorite flag of their own.
     ...(r.taskId ? [] : [{ label: r.favorite ? 'Unfavorite' : 'Favorite', icon: <Star size={14} />, run: () => void patchNote(r.noteId, { favorite: !r.favorite }) }]),
     // Without its reminder, a to-do stays listed on its day.
-    ...(r.allDay ? [] : [{ label: r.taskId ? 'Remove reminder' : 'Delete', icon: <Trash2 size={14} />, danger: true, run: () => confirmDelete([r]) }]),
+    ...(r.allDay ? [] : [{ label: isStandalone(r) ? 'Move to Trash' : 'Remove reminder', icon: <Trash2 size={14} />, danger: true, run: () => confirmDelete([r]) }]),
   ];
   const open = () => {
     if (sel.selecting) return sel.onToggle();
@@ -162,16 +162,18 @@ export function ReminderRow({ r, active, sel: given }: { r: ReminderItem; active
 }
 
 function confirmDelete(rs: ReminderItem[], then?: () => void) {
-  const verb = rs.every((r) => r.taskId) ? 'Remove' : 'Delete';
+  const run = () => {
+    void deleteReminders(rs);
+    then?.();
+  };
+  // The Trash keeps these and the message has Undo, as for notes.
+  if (rs.every(isStandalone)) return run();
   store.getState().setDialog({
     kind: 'confirm',
-    title: rs.length > 1 ? `${verb} ${rs.length} reminders?` : `${verb} reminder?`,
-    confirm: verb,
+    title: rs.length > 1 ? `Remove ${rs.length} reminders?` : 'Remove reminder?',
+    confirm: 'Remove',
     danger: true,
-    onConfirm: () => {
-      void (async () => { for (const r of rs) await deleteReminder(r); })();
-      then?.();
-    },
+    onConfirm: run,
   });
 }
 
@@ -408,8 +410,11 @@ function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; no
     setTime(at.slice(11));
     onEdit(false);
   };
-  const askDelete = (heading: string, run: () => void) =>
-    store.getState().setDialog({ kind: 'confirm', title: heading, confirm: isTask ? 'Remove' : 'Delete', danger: true, onConfirm: () => { run(); close(); } });
+  const askRemove = () =>
+    store.getState().setDialog({
+      kind: 'confirm', title: 'Remove reminder?', confirm: 'Remove', danger: true,
+      onConfirm: () => { void setTaskAttrs(edit.task!.noteId, edit.task!.taskId, { remind: null }); close(); },
+    });
   const addTodo = () => {
     const t = { id: crypto.randomUUID(), text: '', done: false };
     setTodos([...todos, t]);
@@ -427,12 +432,12 @@ function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; no
           </button>
         )}
         {edit.id && (
-          <button type="button" className="icon-btn" aria-label="Move reminder to Trash" title="Move to Trash" onClick={() => askDelete('Delete reminder?', () => void trashNotes([edit.id!]))}>
+          <button type="button" className="icon-btn" aria-label="Move reminder to Trash" title="Move to Trash" onClick={() => { void trashNotes([edit.id!]); close(); }}>
             <Trash2 size={15} />
           </button>
         )}
         {isTask && init.todo?.remind && (
-          <button type="button" className="icon-btn" aria-label="Remove reminder" title="Remove reminder" onClick={() => askDelete('Remove reminder?', () => void setTaskAttrs(edit.task!.noteId, edit.task!.taskId, { remind: null }))}>
+          <button type="button" className="icon-btn" aria-label="Remove reminder" title="Remove reminder" onClick={askRemove}>
             <Trash2 size={15} />
           </button>
         )}

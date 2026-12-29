@@ -43,7 +43,7 @@ describe('data', () => {
     await db.notes.bulkAdd([a, b]);
     await trashNotes([a.id, b.id]);
     expect((await db.notes.get(a.id))?.trashedAt).toBeTruthy();
-    expect(store.getState().toast?.message).toBe('2 notes moved to Trash');
+    expect(store.getState().toast?.message).toBe('2 moved to Trash');
     store.getState().toast!.action!.run();
     await vi.waitFor(async () => expect((await db.notes.bulkGet([a.id, b.id])).every((n) => !n?.trashedAt)).toBe(true));
   });

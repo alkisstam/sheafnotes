@@ -83,6 +83,9 @@ export function reminderItems(notes: Note[]): ReminderItem[] {
   });
 }
 
+/** Made with New reminder, so it goes to the Trash as a note does. */
+export const isStandalone = (r: ReminderItem) => !r.taskId && r.kind === 'reminder';
+
 /** An all-day to-do is late only from the next day. */
 export const isLate = (r: ReminderItem, now: Date) =>
   !r.done && (r.allDay ? new Date(r.at.getFullYear(), r.at.getMonth(), r.at.getDate() + 1) <= now : r.at < now);

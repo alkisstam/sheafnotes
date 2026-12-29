@@ -3,7 +3,7 @@ import { db, uid } from './db';
 import { dateKey, longDate } from './dates';
 import { docText, emptyDoc } from './doc';
 import { noteFileIds, saveLockedContent } from './lock';
-import { formatAt, linkedReminder, nextRepeat, type ReminderItem } from './reminders';
+import { formatAt, isStandalone, linkedReminder, nextRepeat, type ReminderItem } from './reminders';
 import { store, type ReminderEdit } from './store';
 import { renameTagIn } from './tags';
 import { appendTask, checkAllTasks, extractTasks, patchTask, renameTask } from './tasks';
@@ -193,7 +193,7 @@ export async function trashNotes(ids: string[]) {
   const s = store.getState();
   if (s.noteId && ids.includes(s.noteId)) s.openNote(null);
   s.showToast({
-    message: ids.length === 1 ? 'Moved to Trash' : `${ids.length} notes moved to Trash`,
+    message: ids.length === 1 ? 'Moved to Trash' : `${ids.length} moved to Trash`,
     action: {
       label: 'Undo',
       run: () => ids.forEach((id) => void restoreNote(id)),
@@ -417,8 +417,12 @@ export async function setReminderDone(r: Pick<ReminderItem, 'noteId' | 'taskId'>
 }
 
 /** A reminder note goes to the Trash; other notes and to-dos only lose their reminder. */
-export async function deleteReminder(r: ReminderItem) {
-  if (r.taskId) return setTaskAttrs(r.noteId, r.taskId, { remind: null });
-  if (r.kind === 'reminder') return trashNotes([r.noteId]);
-  return patchNote(r.noteId, { remindAt: null, repeat: null });
+export async function deleteReminders(rs: ReminderItem[]) {
+  for (const r of rs) {
+    if (r.taskId) await setTaskAttrs(r.noteId, r.taskId, { remind: null });
+    else if (r.kind !== 'reminder') await patchNote(r.noteId, { remindAt: null, repeat: null });
+  }
+  // Together, so one Undo brings them all back.
+  const own = rs.filter(isStandalone).map((r) => r.noteId);
+  if (own.length) await trashNotes(own);
 }

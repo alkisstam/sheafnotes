@@ -240,15 +240,15 @@ function TasksBody({ notes }: { notes: Note[] }) {
         <Plus size={15} />
         <input
           value={text}
-          placeholder="Add a task to today's note"
-          aria-label="New task"
+          placeholder="Add a to-do to today's note"
+          aria-label="New to-do"
           onChange={(e) => setText(e.target.value)}
         />
-        <input type="date" value={due} aria-label="Due date for new task" onChange={(e) => setDue(e.target.value)} />
+        <input type="date" value={due} aria-label="Due date for new to-do" onChange={(e) => setDue(e.target.value)} />
       </form>
       <div className="list-scroll">
         {openCount === 0 && groups.done.length === 0 && (
-          <Empty title="No tasks yet" body="Add one above, or type /todo in any note." />
+          <Empty title="No to-dos yet" body="Add one above, or type /todo in any note." />
         )}
         {openCount === 0 && groups.done.length > 0 && <Empty title="All caught up" />}
         {sections.map(([name, list]) =>
@@ -298,7 +298,7 @@ function viewTitle(view: View, notebooks: Notebook[], selectedDate: string) {
   switch (view.type) {
     case 'all': return 'All notes';
     case 'daily': return selectedDate === dateKey() ? 'Today' : shortDate(selectedDate);
-    case 'tasks': return 'Tasks';
+    case 'tasks': return 'To-dos';
     case 'pdfs': return 'PDFs';
     case 'pinned': return 'Pinned';
     case 'archive': return 'Archive';

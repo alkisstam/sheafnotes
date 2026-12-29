@@ -23,7 +23,7 @@ export function slashItems(onPdf: Run, onImage: Run, onTable: Run): SlashItem[] 
     { id: 'h1', group: 'Basic', title: 'Heading 1', hint: 'Section title', aliases: 'h1 title', run: (e, r) => chain(e, r).setHeading({ level: 1 }).run() },
     { id: 'h2', group: 'Basic', title: 'Heading 2', hint: 'Subsection', aliases: 'h2', run: (e, r) => chain(e, r).setHeading({ level: 2 }).run() },
     { id: 'h3', group: 'Basic', title: 'Heading 3', hint: 'Small heading', aliases: 'h3', run: (e, r) => chain(e, r).setHeading({ level: 3 }).run() },
-    { id: 'todo', group: 'Lists', title: 'To-do', hint: 'Appears in Tasks', aliases: 'todo task checkbox check', run: (e, r) => chain(e, r).toggleTaskList().run() },
+    { id: 'todo', group: 'Lists', title: 'To-do', hint: 'Appears in To-dos', aliases: 'todo task checkbox check', run: (e, r) => chain(e, r).toggleTaskList().run() },
     { id: 'bullet', group: 'Lists', title: 'Bullet list', hint: 'Simple list', aliases: 'ul unordered', run: (e, r) => chain(e, r).toggleBulletList().run() },
     { id: 'number', group: 'Lists', title: 'Numbered list', hint: 'Ordered list', aliases: 'ol ordered', run: (e, r) => chain(e, r).toggleOrderedList().run() },
     { id: 'quote', group: 'Blocks', title: 'Quote', hint: 'Set a passage apart', aliases: 'blockquote', run: (e, r) => chain(e, r).setBlockquote().run() },

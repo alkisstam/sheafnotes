@@ -185,10 +185,10 @@ const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 
   check('opening Today twice does not duplicate it', await page.locator('.note-row', { hasText: 'Morning thoughts' }).count() === 1);
 
   // Tasks
-  await page.locator('.nav-row', { hasText: 'Tasks' }).locator('.nav-main').click();
+  await page.locator('.nav-row', { hasText: 'To-dos' }).locator('.nav-main').click();
   await wait(150);
   check('Tasks collects to-dos from notes', await page.locator('.task-row', { hasText: 'Call the supplier' }).count() === 1 && await page.locator('.task-row', { hasText: 'Tick this one off' }).count() === 1);
-  await page.getByLabel('New task', { exact: true }).fill('Quick added');
+  await page.getByLabel('New to-do', { exact: true }).fill('Quick added');
   await page.keyboard.press('Enter');
   await wait(250);
   check('quick add creates a task', await page.locator('.task-row', { hasText: 'Quick added' }).count() === 1);
@@ -475,7 +475,7 @@ const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 
   await page.getByRole('menuitem', { name: 'Duplicate' }).click();
   await wait(300);
   check('duplicate opens a copy', (await page.inputValue('.doc-title')) === 'Field trip copy');
-  const taskCount = await page.locator('.nav-row', { hasText: 'Tasks' }).locator('.nav-count').innerText();
+  const taskCount = await page.locator('.nav-row', { hasText: 'To-dos' }).locator('.nav-count').innerText();
   check('duplicated to-dos count as separate tasks', Number(taskCount) >= 4, taskCount);
   await page.getByRole('button', { name: 'Note actions' }).click();
   await page.getByRole('menuitem', { name: 'Move to Trash' }).click();
@@ -657,9 +657,9 @@ const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 
   check('phone library opens as a drawer', await m.locator('.sidebar').isVisible());
   check('phone drawer does not scroll sideways', !(await overflow()));
   if (SHOTS) await m.screenshot({ path: path.join(SHOTS, '16-phone-drawer.png') });
-  await m.locator('.nav-row', { hasText: 'Tasks' }).locator('.nav-main').click();
+  await m.locator('.nav-row', { hasText: 'To-dos' }).locator('.nav-main').click();
   await m.waitForTimeout(350);
-  check('choosing a view closes the drawer', !(await m.locator('.sidebar').isVisible()) && (await m.locator('.list-head h1').innerText()) === 'Tasks');
+  check('choosing a view closes the drawer', !(await m.locator('.sidebar').isVisible()) && (await m.locator('.list-head h1').innerText()) === 'To-dos');
   await phone.close();
 
   // Tablet

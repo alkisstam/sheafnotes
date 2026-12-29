@@ -31,7 +31,7 @@ Capabilities:
 - Notebooks, nested tags (`work/clients/acme`), sub-notes, pinned notes, Trash.
 - Rich-text editor with slash commands, tables, images and PDF attachments; two notes side by side on wide windows.
 - Today: month calendar, day and week calendar, daily note, and reminders (Today, Scheduled, Completed).
-- Tasks: every to-do in any note, grouped by due date.
+- To-dos: every to-do in any note, grouped by due date.
 - Search across notes and PDF text.
 - Locked notes, encrypted with AES-256 under one app-wide password. Titles, tags and notebooks stay visible, and attached PDFs and images are not encrypted.
 - Plain or encrypted backup, restore, auto-backup to a file (desktop Chrome and Edge, and the desktop app).
@@ -43,7 +43,7 @@ Constraints:
 - Light and dark themes, following the system by default.
 - Layouts must work from phone width to wide desktop windows.
 
-Terminology: notebook, tag, sub-note, Today, daily note, task / to-do, reminder, Trash, locked note, sync token.
+Terminology: notebook, tag, sub-note, Today, daily note, to-do (not "task"), reminder, Trash, locked note, sync token.
 
 ## Brand Commitments
 

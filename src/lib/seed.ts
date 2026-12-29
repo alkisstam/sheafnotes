@@ -59,7 +59,7 @@ export async function seedIfEmpty() {
         ],
       },
       h('Get things done'),
-      p(t('To-dos in any note also appear in Tasks, grouped by due date. Hover a to-do to give it a date.')),
+      p(t('To-dos in any note also appear in the To-dos list, grouped by due date. Hover a to-do to give it a date.')),
       {
         type: 'taskList',
         content: [
