@@ -1,5 +1,10 @@
 package io.cleannotes.app
 
+import android.widget.Toast
+import android.content.Context
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import kotlin.math.roundToInt
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.TimeInput
@@ -227,9 +232,18 @@ private fun ReminderForm(
         focusTodo = t.id
     }
 
+    val was = remember(id) { note?.let(::noteRemindAt) ?: todo?.let(::taskAt)?.toString() }
+    val wasDone = remember(id) { note?.let(::noteDone) ?: todo?.done ?: false }
+    val chosen = java.time.LocalDate.parse(day).atTime(hour, minute)
+    // A completed reminder keeps its old time without a warning.
+    val kept = wasDone && chosen.toString() == was
+    val past = isPast(chosen) && !kept
     val save = save@{
         open = null
-        val at = "${day}T%02d:%02d".format(hour, minute)
+        // Only times still to come get an alarm, so a repeating one starts at its next time.
+        val rings = repeat?.takeIf { isPast(chosen) && !kept }?.let { nextRepeat(chosen, it, LocalDateTime.now()) } ?: chosen
+        val at = rings.toString()
+        if (at != was) confirmReminder(ctx, rings)
         if (task != null && todo != null) {
             val name = title.trim()
             app.scope.launch {
@@ -403,6 +417,16 @@ private fun ReminderForm(
                     AnimatedVisibility(open == "time", enter = opening(), exit = closing()) {
                         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) { WheelTimePicker(hour, minute, DateFormat.is24HourFormat(ctx)) { h, m -> hour = h; minute = m } }
                     }
+                    AnimatedVisibility(!ro && past && repeat == null, enter = opening(), exit = closing()) {
+                        Row(Modifier.fillMaxWidth().padding(start = 58.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PastTimeWarning(Modifier.weight(1f))
+                            TextButton(onClick = {
+                                val next = keyToMillis(addDays(dateKey(), 1))
+                                date.selectedDateMillis = next
+                                date.displayedMonthMillis = next
+                            }) { Text("Use tomorrow") }
+                        }
+                    }
                     if (task == null) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
                     if (task == null) Option(R.drawable.ic_repeat, REPEATS.first { it.first == repeat }.second, open == "repeat", dim = repeat == null, enabled = !ro) {
                         open = if (open == "repeat") null else "repeat"
@@ -546,6 +570,19 @@ private fun Option(icon: Int, label: String, open: Boolean, dim: Boolean = false
             color = if (open) MaterialTheme.colorScheme.primary else if (dim) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         )
     }
+
+fun isPast(at: LocalDateTime) = !at.isAfter(LocalDateTime.now())
+
+/** Goes beside a picked reminder time that [isPast]. */
+@Composable
+fun PastTimeWarning(modifier: Modifier = Modifier) = Text(
+    "This time has passed, so it won't ring.", modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
+)
+
+/** Says when a saved reminder rings. A toast, because saving can close the app when it was opened from a widget. */
+fun confirmReminder(ctx: Context, at: LocalDateTime) =
+    Toast.makeText(ctx, if (isPast(at)) "Saved. That time has passed, so it won't ring." else "Reminder set: ${atLabel(at)}", Toast.LENGTH_LONG).show()
 
 /** Shapes for button [i] of [n] in a connected group: round outer corners, small inner ones. */
 @Composable

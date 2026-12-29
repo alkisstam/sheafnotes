@@ -254,6 +254,7 @@ fun NoteView(app: App, note: NoteRow, state: NoteViewState, pdf: String?, path: 
             .put("pdf", pdf?.let(::JSONObject) ?: JSONObject.NULL)
             .put("path", path?.let(::JSONObject) ?: JSONObject.NULL)
             .put("remindAt", remindAt ?: JSONObject.NULL)
+            .put("focusTitle", app.focusNote == note.id)
             .toString()
     }
 
@@ -311,6 +312,12 @@ fun NoteView(app: App, note: NoteRow, state: NoteViewState, pdf: String?, path: 
                         "history" -> {
                             state.canUndo = msg.getBoolean("undo")
                             state.canRedo = msg.getBoolean("redo")
+                        }
+                        // A page may not raise the keyboard itself without a tap in it.
+                        "showKeyboard" -> {
+                            app.focusNote = null
+                            requestFocus()
+                            post { ctx.getSystemService(InputMethodManager::class.java).showSoftInput(this, 0) }
                         }
                         "hideKeyboard" -> ctx.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
                         // Queued, so it runs after the bytes sent just before it are written.

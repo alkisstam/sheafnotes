@@ -78,7 +78,7 @@ fun DailyBody(
     val exportNotes = rememberNoteExporter(app)
     val today = dateKey()
     var day by dailyDay
-    val reminders = remember(all) { reminderItems(all) }
+    val reminders = remember(all) { todayItems(all) }
     val dayReminders = remember(reminders, day) { reminders.filter { it.at.toLocalDate().toString() == day }.sortedBy { it.at } }
     val marked = remember(all, reminders) {
         all.filter { it.kind == "daily" && it.trashedAt == null && it.text.isNotBlank() }.mapNotNull { it.date }.toSet() +
@@ -125,7 +125,7 @@ fun DailyBody(
         }
         if (dayReminders.isNotEmpty()) item {
             Text(
-                "Reminders", Modifier.padding(16.dp, 16.dp, 16.dp, 4.dp),
+                "Reminders and to-dos", Modifier.padding(16.dp, 16.dp, 16.dp, 4.dp),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -193,7 +193,7 @@ private fun Calendar(today: String, selected: String, withNotes: Set<String>, on
                             .drawBehind { if (pick.value > 0f) scale(pick.value.coerceIn(0f, 1f)) { drawMorph(DayMorph, pick.value, colors.onSurface) } }
                             .clip(CircleShape)
                             .selectable(isPicked) { onPick(key) }
-                            .semantics { contentDescription = (if (isToday) "Today, " else "") + longDate(key) + if (has) ", has a note or reminder" else "" }
+                            .semantics { contentDescription = (if (isToday) "Today, " else "") + longDate(key) + if (has) ", has a note, reminder or to-do" else "" }
                             .alpha(if (outside && !isPicked) 0.85f else 1f),
                         contentAlignment = Alignment.Center,
                     ) {

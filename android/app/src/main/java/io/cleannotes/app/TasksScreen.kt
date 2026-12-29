@@ -1,5 +1,6 @@
 package io.cleannotes.app
 
+import java.time.LocalDateTime
 import androidx.compose.ui.unit.LayoutDirection
 
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -221,6 +222,8 @@ fun DueDialog(initial: String?, initialRemind: String?, onDone: (String?, String
                 Text(remind?.let { "Reminder at ${timeText(it)}" } ?: "Add reminder", Modifier.weight(1f).padding(start = 12.dp))
                 if (remind != null) IconButton(onClick = { remind = null }) { Icon(painterResource(R.drawable.ic_x), "Remove reminder", Modifier.size(18.dp)) }
             }
+            val at = remind?.let { t -> runCatching { LocalDateTime.parse("${state.selectedDateMillis?.let(::millisToKey) ?: dateKey()}T$t") }.getOrNull() }
+            if (at != null && isPast(at)) PastTimeWarning(Modifier.padding(start = 54.dp, end = 24.dp, bottom = 12.dp))
         }
     }
     if (timing) {

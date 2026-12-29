@@ -209,6 +209,18 @@ class TasksTest {
         assertEquals(emptyList<TaskRef>() to emptyList<String>(), note.todos to note.images)
     }
 
+    @Test fun todayCountsTodosWithOnlyADate() {
+        val timed = task("timed", "Call", due = "2026-11-20").apply { getJSONObject("attrs").put("remind", "10:00") }
+        val content = JSONObject().put("type", "doc").put("content", JSONArray().put(list(
+            timed, task("today", "Milk", due = "2026-11-20"), task("late", "Rent", due = "2026-11-19"), task("later", "Trip", due = "2026-11-25"), task("undated", "Someday"),
+        )))
+        fun row(id: String, archived: Any) = noteRow(JSONObject().put("id", id).put("title", id).put("content", content).put("kind", "note").put("archivedAt", archived)
+            .put("pinned", false).put("updatedAt", 1).put("trashedAt", JSONObject.NULL).put("notebookId", JSONObject.NULL).put("tags", JSONArray()))
+        val g = groupReminders(todayItems(listOf(row("n", JSONObject.NULL), row("shelved", 1))), java.time.LocalDate.parse("2026-11-20"))
+        assertEquals(listOf("late" to true, "today" to true, "timed" to false), g.today.map { it.taskId to it.allDay })
+        assertEquals(listOf("later"), g.scheduled.map { it.taskId })
+    }
+
     @Test fun factsFollowTheNotesLatestVersion() {
         fun row(color: String) = noteRow(JSONObject().put("id", "facts").put("title", "").put("updatedAt", 1).put("content", JSONObject().put("type", "doc")).put("color", color))
         assertEquals("red", row("red").facts.color)

@@ -1,5 +1,6 @@
 package io.cleannotes.app
 
+import java.time.LocalDateTime
 import java.time.LocalTime
 import android.text.format.DateFormat
 import java.time.LocalDate
@@ -48,6 +49,9 @@ fun monthGrid(year: Int, month: Int, weekStart: Int): List<String> {
 }
 
 fun timeText(t: LocalTime): String = t.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+
+/** "Tomorrow 9:00 AM". */
+fun atLabel(at: LocalDateTime): String = "${dueLabel(at.toLocalDate().toString())} ${timeText(at.toLocalTime())}"
 
 /** A to-do's stored "HH:mm" as the phone's language writes it. */
 fun timeText(time: String): String = runCatching { timeText(LocalTime.parse(time)) }.getOrDefault(time)

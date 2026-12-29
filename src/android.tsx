@@ -39,6 +39,8 @@ interface Payload {
   path?: Path;
   /** The attached reminder's time, for the bell pill. */
   remindAt?: string | null;
+  /** A note just made, to start typing in. */
+  focusTitle?: boolean;
   /** The note is locked in the app, and arrives decrypted. */
   secret?: boolean;
 }
@@ -55,6 +57,7 @@ const PdfViewer = lazy(() => import('./components/PdfViewer').then((m) => ({ def
 
 const root = createRoot(document.getElementById('root')!);
 let noteId = '';
+let focusNew = false;
 // updatedAt of the newest copy the app already has, so its own echo is never sent back.
 let known = 0;
 // Images and PDFs the app already holds the bytes of.
@@ -182,6 +185,12 @@ function Page({ id, path, remindAt }: { id: string; path: Path | null; remindAt:
           />
         )}
         <textarea
+          ref={(el) => {
+            if (!el || !focusNew) return;
+            focusNew = false;
+            el.focus();
+            CleanNotes.postMessage(JSON.stringify({ type: 'showKeyboard' }));
+          }}
           className="doc-title"
           rows={1}
           style={{ fieldSizing: 'content' } as React.CSSProperties}
@@ -336,7 +345,7 @@ w.cnClosePdf = () => store.getState().setPdf(null);
 w.cnAck = () => acks.shift()?.();
 
 // Called by the app on open and whenever its copy changes. The page's own database is only a cache for this note.
-w.cnLoad = async ({ note, images, files, dark, deviceFonts, colors, pdf, path, remindAt, secret }) => {
+w.cnLoad = async ({ note, images, files, dark, deviceFonts, colors, pdf, path, remindAt, focusTitle, secret }) => {
   // A locked note arrives decrypted; keep it out of the plaintext journal.
   setJournalOff(Boolean(secret));
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -351,6 +360,7 @@ w.cnLoad = async ({ note, images, files, dark, deviceFonts, colors, pdf, path, r
   const opening = note.id !== noteId;
   if (opening) {
     noteId = note.id;
+    focusNew = Boolean(focusTitle);
     known = note.updatedAt;
     sent.clear();
   }

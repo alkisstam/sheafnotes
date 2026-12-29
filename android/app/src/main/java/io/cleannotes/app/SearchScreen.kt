@@ -1,5 +1,10 @@
 package io.cleannotes.app
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -59,7 +64,7 @@ fun searchHits(notes: List<NoteRow>, files: List<JSONObject>, query: String): Li
 }
 
 @Composable
-fun SearchBody(app: App, notes: List<NoteRow>, query: String, onOpen: (String) -> Unit, onOpenPdf: (note: String, target: String) -> Unit) {
+fun SearchBody(app: App, notes: List<NoteRow>, query: String, onOpen: (String) -> Unit, onEditReminder: (String) -> Unit, onOpenPdf: (note: String, target: String) -> Unit) {
     val pdfRows by remember { app.db.dao().livePdfs() }.collectAsStateWithLifecycle(emptyList())
     // Null until the first search is done. Later ones wait for a pause in typing, and the last hits stay up meanwhile.
     var found by remember { mutableStateOf<List<SearchHit>?>(null) }
@@ -76,8 +81,9 @@ fun SearchBody(app: App, notes: List<NoteRow>, query: String, onOpen: (String) -
     val from = LocalOpenFrom.current
     LazyColumn(Modifier.fillMaxSize()) {
         items(hits) { h ->
-            val key = h.note?.let { "${it.id}|search" } ?: h.owner?.let { "${it.id}|search-${h.file!!.optString("id")}-${h.page}" }
-            val open = h.note?.let { n -> { onOpen(n.id) } } ?: h.owner?.let { o ->
+            val reminder = h.note?.takeIf { it.kind == "reminder" }?.facts
+            val key = h.note?.let { if (reminder != null) "rem:${it.id}|search" else "${it.id}|search" } ?: h.owner?.let { "${it.id}|search-${h.file!!.optString("id")}-${h.page}" }
+            val open = h.note?.let { n -> { if (reminder != null) onEditReminder(n.id) else onOpen(n.id) } } ?: h.owner?.let { o ->
                 {
                     val target = JSONObject().put("fileId", h.file!!.optString("id")).put("query", query.trim())
                     h.page?.let { target.put("page", it) }
@@ -99,7 +105,15 @@ fun SearchBody(app: App, notes: List<NoteRow>, query: String, onOpen: (String) -
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                if (reminder != null) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_bell), "Reminder", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        listOfNotNull(reminder.remindAt?.let(::atLabel), "Completed".takeIf { reminder.done }).joinToString(" · "),
+                        Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 val where = when {
+                    reminder != null -> null
                     h.note != null && h.snippet == null -> h.note.tagList.joinToString("  ") { "#$it" }
                     h.file != null -> listOfNotNull(
                         h.page?.let { "Page $it" },
