@@ -1,0 +1,693 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-29T12:26:04Z",
+  "title": "Design System: Sheaf Notes",
+  "extensions": {
+    "colorMeta": {
+      "accent": {
+        "role": "primary",
+        "displayName": "Deep Teal",
+        "canonical": "#0b6965",
+        "tonalRamp": [
+          "#000f0e",
+          "#012d2b",
+          "#00504d",
+          "#1f7470",
+          "#469591",
+          "#78b9b4",
+          "#aed7d4",
+          "#e0f3f1"
+        ]
+      },
+      "accent-night": {
+        "role": "primary",
+        "displayName": "Deep Teal (night)",
+        "canonical": "#5eead4",
+        "tonalRamp": [
+          "#000f0c",
+          "#002e28",
+          "#075147",
+          "#007769",
+          "#189b8a",
+          "#4fc1af",
+          "#9bddd0",
+          "#d9f6f0"
+        ]
+      },
+      "accent-ink": {
+        "role": "primary",
+        "displayName": "Accent Ink",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#868686",
+          "#ababab",
+          "#cecece",
+          "#eeeeee"
+        ]
+      },
+      "accent-ink-night": {
+        "role": "primary",
+        "displayName": "Accent Ink (night)",
+        "canonical": "#04201d",
+        "tonalRamp": [
+          "#040e0c",
+          "#162b28",
+          "#2f4b47",
+          "#506d69",
+          "#6f8d89",
+          "#97b1ad",
+          "#c1d2cf",
+          "#e8f0ef"
+        ]
+      },
+      "indigo-end": {
+        "role": "secondary",
+        "displayName": "Aurora Indigo",
+        "canonical": "#3b4fc4",
+        "tonalRamp": [
+          "#030231",
+          "#12136c",
+          "#2631a4",
+          "#4157cd",
+          "#5e7af3",
+          "#8ba5ff",
+          "#bcccfd",
+          "#e8eeff"
+        ]
+      },
+      "indigo-end-night": {
+        "role": "secondary",
+        "displayName": "Aurora Indigo (night)",
+        "canonical": "#93b4ff",
+        "tonalRamp": [
+          "#020823",
+          "#112252",
+          "#274081",
+          "#4663a7",
+          "#6584cb",
+          "#8eaae9",
+          "#bacef8",
+          "#e7efff"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Late Red",
+        "canonical": "#b4233c",
+        "tonalRamp": [
+          "#1e0003",
+          "#4e0212",
+          "#840424",
+          "#b6253d",
+          "#dd4d5c",
+          "#fc7f86",
+          "#feb9ba",
+          "#ffe8e8"
+        ]
+      },
+      "danger-night": {
+        "role": "tertiary",
+        "displayName": "Late Red (night)",
+        "canonical": "#ff8fa0",
+        "tonalRamp": [
+          "#1e0005",
+          "#4c031a",
+          "#7d1733",
+          "#a43e52",
+          "#c95f72",
+          "#e98b99",
+          "#fabac2",
+          "#ffe8ea"
+        ]
+      },
+      "mark": {
+        "role": "tertiary",
+        "displayName": "Highlighter",
+        "canonical": "#ffe894",
+        "tonalRamp": [
+          "#0f0b00",
+          "#2f2601",
+          "#534403",
+          "#79650a",
+          "#9b852f",
+          "#bdaa66",
+          "#dacea3",
+          "#f4efdb"
+        ]
+      },
+      "mark-ink": {
+        "role": "tertiary",
+        "displayName": "Highlighter Ink",
+        "canonical": "#2b2405",
+        "tonalRamp": [
+          "#0e0b02",
+          "#2c260f",
+          "#4c4527",
+          "#6e6647",
+          "#8e8766",
+          "#b2ab8f",
+          "#d2cebb",
+          "#f1efe6"
+        ]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Sky",
+        "canonical": "#eef3fc",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#24272c",
+          "#41454c",
+          "#62666e",
+          "#82868e",
+          "#a7abb2",
+          "#cbced3",
+          "#edeef1"
+        ]
+      },
+      "canvas-night": {
+        "role": "neutral",
+        "displayName": "Sky (night)",
+        "canonical": "#070b17",
+        "tonalRamp": [
+          "#090b11",
+          "#222631",
+          "#3f4554",
+          "#5f6676",
+          "#7f8697",
+          "#a5abba",
+          "#c9ced8",
+          "#eceef3"
+        ]
+      },
+      "rail": {
+        "role": "neutral",
+        "displayName": "Rail",
+        "canonical": "#e8eef9",
+        "tonalRamp": [
+          "#090b0f",
+          "#23272d",
+          "#40454e",
+          "#616670",
+          "#818690",
+          "#a6abb4",
+          "#cbced4",
+          "#edeef1"
+        ]
+      },
+      "rail-night": {
+        "role": "neutral",
+        "displayName": "Rail (night)",
+        "canonical": "#0a0f1e",
+        "tonalRamp": [
+          "#080b12",
+          "#212633",
+          "#3e4557",
+          "#5e6679",
+          "#7e869a",
+          "#a3abbd",
+          "#c9ceda",
+          "#eceef4"
+        ]
+      },
+      "list": {
+        "role": "neutral",
+        "displayName": "List",
+        "canonical": "#f3f6fd",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#25262a",
+          "#43454a",
+          "#63666c",
+          "#83868c",
+          "#a8abb0",
+          "#ccced1",
+          "#eeeef0"
+        ]
+      },
+      "list-night": {
+        "role": "neutral",
+        "displayName": "List (night)",
+        "canonical": "#0d1324",
+        "tonalRamp": [
+          "#080b13",
+          "#202635",
+          "#3d4559",
+          "#5d667b",
+          "#7d869d",
+          "#a2abbf",
+          "#c8cedb",
+          "#eceef5"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#fbfcff",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262628",
+          "#444547",
+          "#656668",
+          "#858689",
+          "#aaabad",
+          "#cdcecf",
+          "#eeeeef"
+        ]
+      },
+      "paper-night": {
+        "role": "neutral",
+        "displayName": "Paper (night)",
+        "canonical": "#111829",
+        "tonalRamp": [
+          "#080b13",
+          "#202635",
+          "#3c4558",
+          "#5d667b",
+          "#7c869c",
+          "#a2abbf",
+          "#c8cedb",
+          "#eceef5"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#868686",
+          "#ababab",
+          "#cecece",
+          "#eeeeee"
+        ]
+      },
+      "raised-night": {
+        "role": "neutral",
+        "displayName": "Raised (night)",
+        "canonical": "#1b2438",
+        "tonalRamp": [
+          "#070b14",
+          "#1f2636",
+          "#3b455b",
+          "#5b667e",
+          "#7b869f",
+          "#a0abc1",
+          "#c7cedd",
+          "#ebeef5"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#151a2e",
+        "tonalRamp": [
+          "#080b14",
+          "#212636",
+          "#3d445b",
+          "#5e657d",
+          "#7e859f",
+          "#a3aac1",
+          "#c8cddd",
+          "#eceef5"
+        ]
+      },
+      "ink-night": {
+        "role": "neutral",
+        "displayName": "Ink (night)",
+        "canonical": "#e9edf9",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#24262d",
+          "#42454e",
+          "#626670",
+          "#828691",
+          "#a7aab4",
+          "#cbcdd4",
+          "#edeef1"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Ink 2",
+        "canonical": "#424a63",
+        "tonalRamp": [
+          "#080b14",
+          "#202638",
+          "#3c445d",
+          "#5d6580",
+          "#7c85a1",
+          "#a2aac3",
+          "#c8cdde",
+          "#eceef6"
+        ]
+      },
+      "ink-2-night": {
+        "role": "neutral",
+        "displayName": "Ink 2 (night)",
+        "canonical": "#b3bbd2",
+        "tonalRamp": [
+          "#080b12",
+          "#212634",
+          "#3e4458",
+          "#5e657a",
+          "#7e869b",
+          "#a4aabe",
+          "#c9cdda",
+          "#eceef4"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Ink 3",
+        "canonical": "#515972",
+        "tonalRamp": [
+          "#080b14",
+          "#202637",
+          "#3c445c",
+          "#5d657f",
+          "#7c85a0",
+          "#a2aac2",
+          "#c8cddd",
+          "#eceef6"
+        ]
+      },
+      "ink-3-night": {
+        "role": "neutral",
+        "displayName": "Ink 3 (night)",
+        "canonical": "#98a1bb",
+        "tonalRamp": [
+          "#080b14",
+          "#202636",
+          "#3d445b",
+          "#5d657d",
+          "#7d859f",
+          "#a2aac1",
+          "#c8cddc",
+          "#eceef5"
+        ]
+      },
+      "line-control": {
+        "role": "neutral",
+        "displayName": "Control Line",
+        "canonical": "#7d86a1",
+        "tonalRamp": [
+          "#080b14",
+          "#202637",
+          "#3c445c",
+          "#5d657f",
+          "#7c85a0",
+          "#a2aac2",
+          "#c8cddd",
+          "#eceef6"
+        ]
+      },
+      "line-control-night": {
+        "role": "neutral",
+        "displayName": "Control Line (night)",
+        "canonical": "#707a97",
+        "tonalRamp": [
+          "#080b15",
+          "#1f2639",
+          "#3b445e",
+          "#5c6581",
+          "#7b85a3",
+          "#a1aac4",
+          "#c7cddf",
+          "#ebeef7"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Note titles."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Reminder titles and the fatal error page."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "List headings, dialog titles and the blank state."
+      },
+      "prose": {
+        "displayName": "Prose",
+        "purpose": "Text inside notes."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Interface text."
+      },
+      "body-sm": {
+        "displayName": "Body small",
+        "purpose": "Note previews and secondary controls."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Section heads, field labels and hints."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Dates, counts, times and shortcuts."
+      }
+    },
+    "shadows": [
+      {
+        "name": "float",
+        "value": "0 1px 2px rgb(30 41 99 / 0.08), 0 16px 40px -12px rgb(30 41 99 / 0.28)",
+        "purpose": "Menus, dialogs, pop-ups, toasts and the format bar."
+      },
+      {
+        "name": "float-night",
+        "value": "0 1px 2px rgb(0 0 0 / 0.4), 0 16px 44px -10px rgb(0 0 0 / 0.7)",
+        "purpose": "Menus, dialogs, pop-ups, toasts and the format bar. Dark theme."
+      },
+      {
+        "name": "lift",
+        "value": "0 3px 12px -4px rgb(30 41 99 / 0.2)",
+        "purpose": "The active row and the chosen segment."
+      },
+      {
+        "name": "lift-night",
+        "value": "0 3px 12px -4px rgb(0 0 0 / 0.5)",
+        "purpose": "The active row and the chosen segment. Dark theme."
+      },
+      {
+        "name": "page",
+        "value": "0 1px 2px rgb(30 41 99 / 0.14), 0 6px 22px -8px rgb(30 41 99 / 0.3)",
+        "purpose": "PDF pages, both themes."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.2, 0.7, 0.2, 1)",
+        "purpose": "The one curve for movement and entrances."
+      },
+      {
+        "name": "state",
+        "value": "0.12s",
+        "purpose": "Hover and pressed changes; 0.1 to 0.15s in practice."
+      },
+      {
+        "name": "menu",
+        "value": "0.12s",
+        "purpose": "Menus and pop-ups rise 6px."
+      },
+      {
+        "name": "dialog",
+        "value": "0.18s",
+        "purpose": "Dialogs rise 6px over a fading scrim."
+      },
+      {
+        "name": "column",
+        "value": "0.26s",
+        "purpose": "Column widths and focus mode; the sidebar drawer takes 0.24s."
+      },
+      {
+        "name": "aurora",
+        "value": "4.8s",
+        "purpose": "The aurora drifts in once on load, then rests."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "767px"
+      },
+      {
+        "name": "tablet",
+        "value": "1099px"
+      },
+      {
+        "name": "pdf-overlay (note column)",
+        "value": "819px"
+      },
+      {
+        "name": "split-view (note column)",
+        "value": "900px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action in a view or dialog.",
+      "html": "<button class=\"ds-btn-primary\">New note</button>",
+      "css": ".ds-btn-primary{height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:7px;border-radius:9px;white-space:nowrap;cursor:pointer;box-sizing:border-box;font:500 13.5px/1.45 var(--font-ui,'Commissioner Variable',system-ui,sans-serif);border:1px solid transparent;background:var(--accent-fill,linear-gradient(120deg,#0b6965,#3b4fc4)) border-box;color:var(--accent-ink,#fff)}.ds-btn-primary:hover{filter:brightness(1.08)}.ds-btn-primary:active{filter:none}.ds-btn-primary:focus-visible{outline:2px solid var(--accent,#0b6965);outline-offset:1px}"
+    },
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default action, outlined.",
+      "html": "<button class=\"ds-btn\">Export backup</button>",
+      "css": ".ds-btn{height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:7px;border-radius:9px;white-space:nowrap;cursor:pointer;box-sizing:border-box;font:500 13.5px/1.45 var(--font-ui,'Commissioner Variable',system-ui,sans-serif);border:1px solid var(--line-strong,rgb(21 26 46/.22));background:none;color:var(--ink,#151a2e);transition:background .12s}.ds-btn:hover{background:var(--hover,rgb(21 26 46/.055))}.ds-btn:active{background:var(--hover,rgb(21 26 46/.055))}.ds-btn:focus-visible{outline:2px solid var(--accent,#0b6965);outline-offset:1px}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Confirms a delete. Outlined, never filled.",
+      "html": "<button class=\"ds-btn-danger\">Delete</button>",
+      "css": ".ds-btn-danger{height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:7px;border-radius:9px;white-space:nowrap;cursor:pointer;box-sizing:border-box;font:500 13.5px/1.45 var(--font-ui,'Commissioner Variable',system-ui,sans-serif);border:1px solid var(--danger,#b4233c);background:none;color:var(--danger,#b4233c);transition:background .12s}.ds-btn-danger:hover,.ds-btn-danger:active{background:var(--danger-soft,rgb(180 35 60/.1))}.ds-btn-danger:focus-visible{outline:2px solid var(--accent,#0b6965);outline-offset:1px}"
+    },
+    {
+      "name": "Accent Icon Button",
+      "kind": "button",
+      "refersTo": "icon-button",
+      "description": "Creates a new item, in the list header.",
+      "html": "<button class=\"ds-icon-accent\" aria-label=\"New note\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14M12 5v14\"/></svg></button>",
+      "css": ".ds-icon-accent{width:30px;height:30px;padding:0;border:0;display:inline-grid;place-items:center;border-radius:9px;cursor:pointer;background:var(--accent-fill,linear-gradient(120deg,#0b6965,#3b4fc4));color:var(--accent-ink,#fff)}.ds-icon-accent:hover{filter:brightness(1.08)}.ds-icon-accent:active{transform:scale(.95)}.ds-icon-accent:focus-visible{outline:2px solid var(--accent,#0b6965);outline-offset:1px}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Labelled input in dialogs and settings.",
+      "html": "<label class=\"ds-field\">Name<input class=\"ds-input\" placeholder=\"Notebook name\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:5px;font:500 12px/1.45 var(--font-ui,'Commissioner Variable',system-ui,sans-serif);color:var(--ink-2,#424a63)}.ds-input{height:36px;padding:0 10px;box-sizing:border-box;border:1px solid var(--line-control,#7d86a1);border-radius:9px;background:var(--paper,#fbfcff);color:var(--ink,#151a2e);font:400 14px var(--font-ui,'Commissioner Variable',system-ui,sans-serif)}.ds-input::placeholder{color:var(--ink-3,#515972)}.ds-input:focus-visible{outline:2px solid var(--accent,#0b6965);outline-offset:-1px}"
+    },
+    {
+      "name": "Sidebar Row",
+      "kind": "nav",
+      "refersTo": "nav-row",
+      "description": "Sidebar entry, shown active.",
+      "html": "<button class=\"ds-nav\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/></svg><span>Getting started</span><small>1</small></button>",
+      "css": ".ds-nav{width:220px;height:30px;padding:0 6px;display:flex;align-items:center;gap:8px;border:0;border-radius:9px;background:var(--active,rgb(21 26 46/.095));color:var(--ink,#151a2e);cursor:pointer;text-align:left;font:500 13.5px/1.45 var(--font-ui,'Commissioner Variable',system-ui,sans-serif);}.ds-nav span{flex:1}.ds-nav svg{color:var(--accent,#0b6965)}.ds-nav small{font:500 11px var(--font-mono,'JetBrains Mono Variable',ui-monospace,monospace);color:var(--ink-2,#424a63)}.ds-nav:hover,.ds-nav:active{background:var(--active,rgb(21 26 46/.095))}.ds-nav:focus-visible{outline:2px solid var(--accent,#0b6965);outline-offset:1px}"
+    },
+    {
+      "name": "Tag Chip",
+      "kind": "chip",
+      "refersTo": "tag-chip",
+      "description": "A nested tag on a note.",
+      "html": "<span class=\"ds-tag\"><i>work / clients /</i> <b>acme</b></span>",
+      "css": ".ds-tag{display:inline-flex;align-items:center;gap:4px;height:23px;padding:0 8px;border-radius:999px;background:var(--hover,rgb(21 26 46/.055));font:400 12px var(--font-ui,'Commissioner Variable',system-ui,sans-serif);color:var(--ink-3,#515972)}.ds-tag i{font-style:normal}.ds-tag b{font-weight:500;color:var(--ink,#151a2e)}"
+    },
+    {
+      "name": "Active Note Row",
+      "kind": "card",
+      "refersTo": "note-row-active",
+      "description": "The open note in the list. Resting rows have no fill or shadow.",
+      "html": "<button class=\"ds-note\"><strong>Welcome to Sheaf Notes</strong><span>Everything here is stored on this device and works offline.</span><small>Jan 1 &nbsp;0/3 done</small></button>",
+      "css": ".ds-note{width:300px;padding:10px 10px 9px;display:flex;flex-direction:column;gap:3px;text-align:left;border:0;border-radius:12px;cursor:pointer;background:var(--raised,#fff);color:var(--ink,#151a2e);box-shadow:0 0 0 1px var(--line,rgb(21 26 46/.1)),var(--shadow-sm,0 3px 12px -4px rgb(30 41 99/.2));font:400 13.5px/1.45 var(--font-ui,'Commissioner Variable',system-ui,sans-serif)}.ds-note strong{font-weight:600}.ds-note span{font-size:12.5px;line-height:1.42;color:var(--ink-2,#424a63)}.ds-note small{margin-top:2px;font:400 11px/1.5 var(--font-mono,'JetBrains Mono Variable',ui-monospace,monospace);color:var(--ink-3,#515972)}.ds-note:hover,.ds-note:active{background:var(--hover,rgb(21 26 46/.055))}.ds-note:focus-visible{outline:2px solid var(--accent,#0b6965);outline-offset:1px}"
+    },
+    {
+      "name": "Menu",
+      "kind": "custom",
+      "refersTo": "menu",
+      "description": "Context and overflow menus.",
+      "html": "<div class=\"ds-menu\" role=\"menu\"><button role=\"menuitem\">Open in split view</button><button role=\"menuitem\">Lock note</button><button role=\"menuitem\" class=\"ds-menu-danger\">Move to Trash</button></div>",
+      "css": ".ds-menu{width:176px;padding:4px;border:1px solid var(--line,rgb(21 26 46/.1));border-radius:12px;background:var(--raised,#fff);box-shadow:var(--shadow,0 1px 2px rgb(30 41 99/.08),0 16px 40px -12px rgb(30 41 99/.28))}.ds-menu button{width:100%;min-height:30px;padding:0 9px;border:0;border-radius:7px;background:none;text-align:left;cursor:pointer;color:var(--ink,#151a2e);font:400 13.5px/1.45 var(--font-ui,'Commissioner Variable',system-ui,sans-serif)}.ds-menu button:hover,.ds-menu button:active{background:var(--hover,rgb(21 26 46/.055))}.ds-menu button:focus-visible{outline:2px solid var(--accent,#0b6965);outline-offset:-2px}.ds-menu .ds-menu-danger{color:var(--danger,#b4233c)}"
+    },
+    {
+      "name": "Toast",
+      "kind": "custom",
+      "refersTo": "toast",
+      "description": "Confirms an action and offers Undo.",
+      "html": "<div class=\"ds-toast\" role=\"status\">Moved to Trash <button>Undo</button></div>",
+      "css": ".ds-toast{display:inline-flex;align-items:center;gap:13px;min-height:38px;padding:8px 14px;box-sizing:border-box;border-radius:12px;background:var(--ink,#151a2e);color:var(--paper,#fbfcff);box-shadow:var(--shadow,0 16px 40px -12px rgb(30 41 99/.28));font:400 13.5px/1.45 var(--font-ui,'Commissioner Variable',system-ui,sans-serif)}.ds-toast button{border:0;padding:0;background:none;color:inherit;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.ds-toast button:hover,.ds-toast button:active{text-decoration-thickness:2px}.ds-toast button:focus-visible{outline:2px solid currentColor;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Paper Under the Aurora",
+    "overview": "The sky glows at the edges and the page stays quiet. A soft aurora sits behind the whole window, and each column covers more of it than the last: the sidebar lets most of it through, the list less, and the note almost none. Color marks where you are in the app. It fades out where you write.\n\nEverything on top of that sky is compact and exact. Controls are small, labels are plain, and counts and dates sit in monospace like readouts. The note itself changes register: a warm reading serif, larger and looser than the interface around it, so writing feels like a page and not like a form.\n\nThe system rejects two looks. It is not a neon or AI-gradient app: no gradient text, no glowing buttons, no color wash over content. It is not a dense productivity tool: no crowded toolbars, no badges on everything, no status colors competing for attention.\n\nThis file covers the web app and the Linux desktop app, which share `src/styles/`. The Android app follows Material 3 Expressive, and its note view overrides these tokens in `src/styles/tokens.android.css`.",
+    "keyCharacteristics": [
+      "An aurora behind three columns that grow more opaque toward the note.",
+      "One teal accent, paired with indigo only in the primary-action gradient.",
+      "A sans for the interface, a serif for the note, a mono for data.",
+      "Compact controls on a 2 to 24px spacing scale.",
+      "Equal care for day and night themes; every color has both values."
+    ],
+    "rules": [
+      {
+        "name": "The Horizon Rule",
+        "body": "The aurora lives behind the columns and nowhere else. It never sits inside a card, menu, dialog or note.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Gradient Rule",
+        "body": "The teal-to-indigo gradient marks a primary action or a picked tag. Text, borders, icons and backgrounds never use it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Skies Rule",
+        "body": "No color ships with one value. Every new token gets a day and a night value, and both meet WCAG 2.2 AA: 4.5:1 for text, 3:1 for control borders.",
+        "section": "colors"
+      },
+      {
+        "name": "The Page and the Desk Rule",
+        "body": "Body text the person writes is in Literata. Everything else, titles and note headings included, is in Commissioner.",
+        "section": "typography"
+      },
+      {
+        "name": "The Readout Rule",
+        "body": "Monospace is for numbers, dates, shortcuts and code. It is never used to make a label look technical.",
+        "section": "typography"
+      },
+      {
+        "name": "The Shared Header Rule",
+        "body": "Every column's top bar is 52px high. A new column or pane matches it.",
+        "section": "layout"
+      },
+      {
+        "name": "The Float or Flat Rule",
+        "body": "If it floats over other content, it gets the float shadow, and `raised` surfaces add a hairline border. If it sits in a column, it is flat unless it is the active item.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use the tokens in `src/styles/tokens.css` for every color, size, space and radius.",
+      "Do give each new color a day and a night value, and check both for WCAG 2.2 AA contrast.",
+      "Do keep the note the calmest surface in the window: 82% paper, serif text, no decoration.",
+      "Do keep one primary button per view or dialog.",
+      "Do pair color with a second cue, such as weight, an icon or a line-through, for late, done and active states.",
+      "Do check shared editor style changes in the Android note view too.",
+      "Do honor `prefers-reduced-motion`, and let ambient motion play once and stop."
+    ],
+    "donts": [
+      "Don't drift into a neon or AI-gradient look: no gradient text, glowing buttons or purple-blue washes over content.",
+      "Don't drift into a dense productivity tool: no crowded toolbars, badges everywhere or competing status colors.",
+      "Don't put the aurora inside cards, menus, dialogs or empty states, or use the accent gradient as a background for any of them.",
+      "Don't use a second accent color. Indigo only finishes the primary gradient.",
+      "Don't add a shadow to an item resting in a column unless it is the active one.",
+      "Don't set interface text, titles or headings in Literata.",
+      "Don't write labels in all caps."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "9b37cae0c048135e664370eeee8ad3e65ba66fd84f480eb2e285232fdba73a32"
+  }
+}
