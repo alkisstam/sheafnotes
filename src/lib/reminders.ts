@@ -46,6 +46,8 @@ export interface ReminderItem {
   taskId: string | null;
   title: string;
   at: Date;
+  /** A to-do with a due date but no time; [at] is the start of its day. */
+  allDay: boolean;
   repeat: string | null;
   favorite: boolean;
   done: boolean;
@@ -70,15 +72,20 @@ export function reminderItems(notes: Note[]): ReminderItem[] {
     const title = n.title.trim() || 'Untitled';
     const at = parseAt(n.remindAt);
     const own: ReminderItem[] = at
-      ? [{ key: n.id, noteId: n.id, taskId: null, title, at, repeat: n.repeat ?? null, favorite: Boolean(n.favorite), done: Boolean(n.doneAt), kind: n.kind, ref: byId.get(n.noteRef ?? '') ?? null, minutes: n.minutes || 30, images: n.kind === 'reminder' ? topImages(n) : [] }]
+      ? [{ key: n.id, noteId: n.id, taskId: null, title, at, allDay: false, repeat: n.repeat ?? null, favorite: Boolean(n.favorite), done: Boolean(n.doneAt), kind: n.kind, ref: byId.get(n.noteRef ?? '') ?? null, minutes: n.minutes || 30, images: n.kind === 'reminder' ? topImages(n) : [] }]
       : [];
     const tasks = extractTasks(n).flatMap((t): ReminderItem[] => {
-      const tAt = taskAt(t);
-      return tAt ? [{ key: n.id + t.id, noteId: n.id, taskId: t.id, title: t.text, at: tAt, repeat: null, favorite: false, done: t.done, kind: n.kind, ref: n.kind === 'reminder' ? null : n, minutes: t.minutes || 30, images: [] }] : [];
+      const timed = taskAt(t);
+      const tAt = timed ?? parseAt(`${t.due}T00:00`);
+      return tAt ? [{ key: n.id + t.id, noteId: n.id, taskId: t.id, title: t.text, at: tAt, allDay: !timed, repeat: null, favorite: false, done: t.done, kind: n.kind, ref: n.kind === 'reminder' ? null : n, minutes: t.minutes || 30, images: [] }] : [];
     });
     return [...own, ...tasks];
   });
 }
+
+/** An all-day to-do is late only from the next day. */
+export const isLate = (r: ReminderItem, now: Date) =>
+  !r.done && (r.allDay ? new Date(r.at.getFullYear(), r.at.getMonth(), r.at.getDate() + 1) <= now : r.at < now);
 
 /** Standalone reminders completed more than [days] days before [now]; to-dos and reminders on notes are left alone. */
 export const staleDone = (notes: Note[], days: number, now: number) =>

@@ -7,7 +7,7 @@ import type { Note } from '../src/lib/types';
 import { findRanges, includesFolded, snippet } from '../src/lib/search';
 import { buildTagTree, nestNotes, normalizeTag, noteHasTag, renameTagIn } from '../src/lib/tags';
 import { appendTask, extractTasks, groupTasks, patchTask, renameTask } from '../src/lib/tasks';
-import { advancedRemindAt, dueReminders, laneItems, formatAt, groupReminders, linkedReminder, scheduledSections, nextRepeat, parseAt, reminderItems, staleDone } from '../src/lib/reminders';
+import { advancedRemindAt, dueReminders, laneItems, formatAt, groupReminders, isLate, linkedReminder, scheduledSections, nextRepeat, parseAt, reminderItems, staleDone } from '../src/lib/reminders';
 import { cellOverrides, clearKeys, sanitizeStyle, styleAttrs } from '../src/editor/TableStyle';
 
 describe('table style', () => {
@@ -324,6 +324,18 @@ describe('reminders', () => {
     const n = note('n', { kind: 'note', content });
     expect(reminderItems([n]).map((r) => [r.taskId, formatAt(r.at), r.ref?.id])).toEqual([['t', '2026-11-20T15:00', 'n']]);
     expect(dueReminders([note('r', { remindAt: '2026-11-20T09:00', noteRef: 'n' })])[0].noteId).toBe('r');
+  });
+
+  it('counts to-dos with only a date as all-day items of their day', () => {
+    const content = { type: 'doc', content: [{ type: 'taskList', content: [
+      todo('timed', 'Call', '2026-11-20', '10:00'), todo('today', 'Milk', '2026-11-20'), todo('late', 'Rent', '2026-11-19'), todo('later', 'Trip', '2026-11-25'), todo('undated', 'Someday'),
+    ] }] };
+    const notes = [note('n', { kind: 'note', content }), note('shelved', { kind: 'note', content, archivedAt: 1 })];
+    const g = groupReminders(reminderItems(notes), at('2026-11-20T12:00'));
+    expect(g.today.map((r) => [r.taskId, r.allDay])).toEqual([['late', true], ['today', true], ['timed', false]]);
+    expect(g.scheduled.map((r) => r.taskId)).toEqual(['later']);
+    expect(g.today.map((r) => isLate(r, at('2026-11-20T12:00')))).toEqual([true, false, true]);
+    expect(dueReminders(notes).map((d) => d.taskId)).toEqual(['timed']);
   });
 
   it('renames a to-do keeping the others', () => {

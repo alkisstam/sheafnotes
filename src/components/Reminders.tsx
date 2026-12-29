@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Lightbox, useObjectUrl } from '../editor/ImageBlock';
 import { db } from '../lib/db';
 import { deleteReminder, saveReminder, setReminderDone, patchNote, tickReminder, setTaskAttrs, trashNotes } from '../lib/actions';
-import { dueLabel, firstDayOfWeek } from '../lib/dates';
+import { addDays, dateKey, dueLabel, firstDayOfWeek } from '../lib/dates';
 import { importImage, looksLikeImage } from '../lib/images';
 import { askToNotify } from '../lib/notify';
-import { formatAt, parseAt, scheduledSections, taskAt, topImages, type ReminderGroups, type ReminderItem } from '../lib/reminders';
+import { formatAt, isLate, nextRepeat, parseAt, scheduledSections, taskAt, topImages, type ReminderGroups, type ReminderItem } from '../lib/reminders';
 import { store, useStore, type ReminderEdit } from '../lib/store';
 import { extractTasks } from '../lib/tasks';
 import type { Note } from '../lib/types';
@@ -21,6 +21,14 @@ const lengthLabel = (m: number) => [m >= 60 && `${Math.floor(m / 60)} h`, m % 60
 
 const timeLabel = (d: Date) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 export const atLabel = (d: Date) => `${dueLabel(formatAt(d).slice(0, 10))} ${timeLabel(d)}`;
+
+export const isPast = (at: Date) => at <= new Date();
+
+/** Goes beside a picked reminder time that [isPast]. */
+export const PastTimeWarning = () => <span className="past-time" role="alert">This time has passed, so it won't ring.</span>;
+
+export const confirmReminder = (at: Date) =>
+  store.getState().showToast({ message: isPast(at) ? "Saved. That time has passed, so it won't ring." : `Reminder set: ${atLabel(at)}` });
 
 export type ReminderTab = 'today' | 'scheduled' | 'completed';
 
@@ -102,13 +110,13 @@ const NO_SELECT: RowSelect = { selecting: false, ticked: false, onSelect: () => 
 export function ReminderRow({ r, active, sel: given }: { r: ReminderItem; active: boolean; sel?: RowSelect }) {
   const sel = given ?? NO_SELECT;
   const [ctx, setCtx] = useState<DOMRect | null>(null);
-  const late = !r.done && r.at < new Date();
   const items: MenuItem[] = [
     ...(given ? [{ label: 'Select', icon: <SquareCheck size={14} />, run: sel.onSelect }] : []),
     { label: r.done ? 'Restore' : 'Complete', icon: <CircleCheck size={14} />, run: () => void setReminderDone(r, !r.done) },
     // To-dos have no favorite flag of their own.
     ...(r.taskId ? [] : [{ label: r.favorite ? 'Unfavorite' : 'Favorite', icon: <Star size={14} />, run: () => void patchNote(r.noteId, { favorite: !r.favorite }) }]),
-    { label: 'Delete', icon: <Trash2 size={14} />, danger: true, run: () => confirmDelete([r]) },
+    // Without its reminder, a to-do stays listed on its day.
+    ...(r.allDay ? [] : [{ label: r.taskId ? 'Remove reminder' : 'Delete', icon: <Trash2 size={14} />, danger: true, run: () => confirmDelete([r]) }]),
   ];
   const open = () => {
     if (sel.selecting) return sel.onToggle();
@@ -139,8 +147,8 @@ export function ReminderRow({ r, active, sel: given }: { r: ReminderItem; active
       <div className="reminder-row-main" onClick={open}>
         <button type="button" className="reminder-row-open">
           <span className="reminder-row-title">{r.title}{r.favorite && <Star size={12} className="reminder-fav" />}</span>
-          <span className="reminder-row-meta" data-late={late}>
-            {atLabel(r.at)}
+          <span className="reminder-row-meta" data-late={isLate(r, new Date())}>
+            {r.allDay ? dueLabel(dateKey(r.at)) : atLabel(r.at)}
             {r.repeat && <Repeat size={11} aria-label={`Repeats ${r.repeat}`} />}
           </span>
         </button>
@@ -154,10 +162,11 @@ export function ReminderRow({ r, active, sel: given }: { r: ReminderItem; active
 }
 
 function confirmDelete(rs: ReminderItem[], then?: () => void) {
+  const verb = rs.every((r) => r.taskId) ? 'Remove' : 'Delete';
   store.getState().setDialog({
     kind: 'confirm',
-    title: rs.length > 1 ? `Delete ${rs.length} reminders?` : 'Delete reminder?',
-    confirm: 'Delete',
+    title: rs.length > 1 ? `${verb} ${rs.length} reminders?` : `${verb} reminder?`,
+    confirm: verb,
     danger: true,
     onConfirm: () => {
       void (async () => { for (const r of rs) await deleteReminder(r); })();
@@ -170,12 +179,14 @@ function ReminderSelectBar({ picked, all, set }: { picked: ReminderItem[]; all: 
   const allDone = picked.length > 0 && picked.every((r) => r.done);
   const favable = picked.filter((r) => !r.taskId);
   const allFav = favable.length > 0 && favable.every((r) => r.favorite);
+  // A to-do with only a date has no reminder to delete.
+  const deletable = picked.filter((r) => !r.allDay);
   const allOn = picked.length === all.length && all.length > 0;
   const done = () => set(null);
   const actions: { label: string; icon: React.ReactNode; run: () => void; off?: boolean }[] = [
     { label: allDone ? 'Restore' : 'Complete', icon: <CircleCheck size={15} />, run: () => { void (async () => { for (const r of picked) await setReminderDone(r, !allDone); })(); done(); } },
     { label: allFav ? 'Unfavorite' : 'Favorite', icon: <Star size={15} fill={allFav ? 'currentColor' : 'none'} />, off: !favable.length, run: () => { void (async () => { for (const r of favable) await patchNote(r.noteId, { favorite: !allFav }); })(); done(); } },
-    { label: 'Delete', icon: <Trash2 size={15} />, run: () => confirmDelete(picked, done) },
+    { label: 'Delete', icon: <Trash2 size={15} />, off: !deletable.length, run: () => confirmDelete(deletable, done) },
   ];
   return (
     <div className="select-bar" role="toolbar" aria-label="Selected reminders">
@@ -283,7 +294,7 @@ function TimePicker({ value, onPick }: { value: string; onPick: (time: string, d
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
-/** An existing reminder opens to view; Edit switches to the form, and Cancel goes back with the changes dropped. */
+/** An existing reminder opens to view; Edit switches to the form, Cancel goes back with the changes dropped, and Save closes the pop-up. */
 export function ReminderEditor({ edit, notes }: { edit: ReminderEdit; notes: Note[] }) {
   const [existing] = useState(() => {
     if (edit.id) return true;
@@ -360,6 +371,13 @@ function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; no
   const refNote = notes.find((n) => n.id === ref && !n.trashedAt);
   const isTask = Boolean(edit.task);
   const ro = !editing;
+  const live = notes.find((n) => n.id === (edit.task?.noteId ?? edit.id));
+  const liveTodo = isTask && live ? extractTasks(live).find((t) => t.id === edit.task!.taskId) : undefined;
+  const was = isTask ? liveTodo && taskAt(liveTodo) : parseAt(live?.remindAt);
+  const chosen = parseAt(`${day}T${time}`) ?? init.at;
+  // A completed reminder keeps its old time without a warning.
+  const kept = Boolean(isTask ? liveTodo?.done : live?.doneAt) && +chosen === +(was ?? 0);
+  const past = isPast(chosen) && !kept;
 
   useEffect(() => {
     if (!edit.id && !edit.task && !edit.attach) titleRef.current?.focus();
@@ -380,12 +398,18 @@ function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; no
   const save = () => {
     if (!title.trim()) return;
     askToNotify();
-    void saveReminder(edit, { title: title.trim(), at: `${day}T${time || '09:00'}`, repeat, favorite, noteRef: ref, todos, images, minutes: length });
-    if (onEdit) onEdit(false);
-    else close();
+    const rings = repeat && isPast(chosen) && !kept ? nextRepeat(chosen, repeat, new Date()) : chosen;
+    const at = formatAt(rings);
+    if (+rings !== +(was ?? 0)) confirmReminder(rings);
+    void saveReminder(edit, { title: title.trim(), at, repeat, favorite, noteRef: ref, todos, images, minutes: length });
+    // Opened from search, it fills the pane instead of a pop-up, and stays there.
+    if (!onEdit || store.getState().reminder) return close();
+    setDay(at.slice(0, 10));
+    setTime(at.slice(11));
+    onEdit(false);
   };
   const askDelete = (heading: string, run: () => void) =>
-    store.getState().setDialog({ kind: 'confirm', title: heading, confirm: 'Delete', danger: true, onConfirm: () => { run(); close(); } });
+    store.getState().setDialog({ kind: 'confirm', title: heading, confirm: isTask ? 'Remove' : 'Delete', danger: true, onConfirm: () => { run(); close(); } });
   const addTodo = () => {
     const t = { id: crypto.randomUUID(), text: '', done: false };
     setTodos([...todos, t]);
@@ -521,6 +545,12 @@ function ReminderForm({ edit, notes, editing, onEdit }: { edit: ReminderEdit; no
                   if (done) setOpen(null);
                 }}
               />
+            )}
+            {!ro && past && !repeat && (
+              <div className="reminder-past">
+                <PastTimeWarning />
+                <button type="button" className="link-btn" onClick={() => setDay(addDays(dateKey(), 1))}>Use tomorrow</button>
+              </div>
             )}
             <label className="reminder-option">
               <Hourglass size={16} />

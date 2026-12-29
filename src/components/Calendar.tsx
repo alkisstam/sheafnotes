@@ -41,7 +41,7 @@ export function Calendar({ selected, marked, onPick }: { selected: string; marke
             data-today={key === today}
             data-selected={key === selected}
             data-has={marked?.has(key)}
-            aria-label={`${longDate(key)}${marked?.has(key) ? ', has a note' : ''}`}
+            aria-label={`${longDate(key)}${marked?.has(key) ? ', has a note, reminder or to-do' : ''}`}
             aria-pressed={key === selected}
             onClick={() => onPick(key)}
           >

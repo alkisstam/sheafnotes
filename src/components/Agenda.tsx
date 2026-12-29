@@ -4,10 +4,11 @@ import { createPortal } from 'react-dom';
 import { patchNote, quickAddTask, saveReminder, setTaskAttrs, tickReminder } from '../lib/actions';
 import { addDays, dateKey, firstDayOfWeek, longDate, parseKey, shortDate, weekDays } from '../lib/dates';
 import { askToNotify } from '../lib/notify';
-import { laneItems, parseAt, reminderItems, type ReminderItem } from '../lib/reminders';
+import { formatAt, laneItems, nextRepeat, parseAt, reminderItems, type ReminderItem } from '../lib/reminders';
 import { store, useStore } from '../lib/store';
 import { extractTasks } from '../lib/tasks';
 import type { Note, TaskRef } from '../lib/types';
+import { confirmReminder, isPast, PastTimeWarning } from './Reminders';
 
 const SLOT_PX = 24;
 const HOUR_PX = SLOT_PX * 2;
@@ -87,6 +88,7 @@ export function Agenda({ notes }: { notes: Note[] }) {
   const timed = useMemo(() => {
     const by = new Map<string, ReminderItem[]>();
     for (const r of reminderItems(notes)) {
+      if (r.allDay) continue;
       const k = dateKey(r.at);
       if (days.includes(k)) by.set(k, [...(by.get(k) ?? []), r]);
     }
@@ -201,8 +203,12 @@ export function Agenda({ notes }: { notes: Note[] }) {
     if (d.kind === 'create') {
       setAdd({ day: d.day, time: hhmm(d.start), minutes: d.minutes, rect: new DOMRect(e.clientX, e.clientY, 0, 0) });
     } else if (r && d.kind === 'move') {
+      const at = parseAt(`${d.day}T${hhmm(d.start)}`)!;
+      const late = !r.done && isPast(at);
+      const rings = late && r.repeat ? nextRepeat(at, r.repeat, new Date()) : at;
       if (r.taskId) void setTaskAttrs(r.noteId, r.taskId, { due: d.day, remind: hhmm(d.start) });
-      else void patchNote(r.noteId, { remindAt: `${d.day}T${hhmm(d.start)}` });
+      else void patchNote(r.noteId, { remindAt: formatAt(rings) });
+      if (late) confirmReminder(rings);
     } else if (r) {
       if (r.taskId) void setTaskAttrs(r.noteId, r.taskId, { minutes: d.minutes });
       else void patchNote(r.noteId, { minutes: d.minutes });
@@ -391,6 +397,7 @@ function AddPopover({ add, onClose }: { add: Add; onClose: () => void }) {
   closeRef.current = onClose;
   // A reminder needs a time; from the all-day row it gets 09:00.
   const at = `${add.day}T${add.time ?? '09:00'}`;
+  const rings = kind === 'reminder' || add.time ? parseAt(at) : null;
 
   useLayoutEffect(() => {
     const el = pop.current!;
@@ -416,9 +423,10 @@ function AddPopover({ add, onClose }: { add: Add; onClose: () => void }) {
   const save = () => {
     const text = title.trim();
     if (!text) return;
-    if (kind === 'reminder' || add.time) askToNotify();
+    if (rings) askToNotify();
     if (kind === 'reminder') void saveReminder({}, { title: text, at, repeat: null, favorite: false, noteRef: null, todos: [], images: [], minutes: add.minutes });
     else void quickAddTask(text, add.day, add.day, add.time, add.minutes ?? null);
+    if (rings) confirmReminder(rings);
     onClose();
   };
 
@@ -442,6 +450,7 @@ function AddPopover({ add, onClose }: { add: Add; onClose: () => void }) {
           <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{k === 'reminder' ? 'Reminder' : 'To-do'}</button>
         ))}
       </div>
+      {rings && isPast(rings) && <PastTimeWarning />}
       <div className="agenda-add-actions">
         <button
           type="button"

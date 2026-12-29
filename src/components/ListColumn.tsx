@@ -600,7 +600,7 @@ export function ListColumn({ notes, notebooks, searchRef }: { notes: Note[]; not
             )} />
             {dayReminders.length > 0 && (
               <>
-                <p className="list-count day-reminders">Reminders</p>
+                <p className="list-count day-reminders">Reminders and to-dos</p>
                 {dayReminders.map((r) => (
                   <ReminderRow
                     key={r.key}

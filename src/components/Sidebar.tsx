@@ -161,7 +161,7 @@ export function Sidebar({ notes, notebooks }: { notes: Note[]; notebooks: Notebo
   const live = useMemo(() => notes.filter((n) => !n.trashedAt), [notes]);
   const shelved = useMemo(() => live.filter((n) => !n.archivedAt), [live]);
   const tree = useMemo(() => buildTagTree(shelved.map((n) => n.tags)), [shelved]);
-  const openReminders = useMemo(() => { const g = groupReminders(reminderItems(notes), new Date()); return g.today.length + g.scheduled.length; }, [notes]);
+  const dueToday = useMemo(() => groupReminders(reminderItems(notes), new Date()).today.length, [notes]);
   const openTasks = useMemo(() => shelved.reduce((sum, n) => sum + extractTasks(n).filter((t) => !t.done).length, 0), [shelved]);
   const trashCount = notes.length - live.length;
   const archiveCount = live.length - shelved.length;
@@ -178,7 +178,7 @@ export function Sidebar({ notes, notebooks }: { notes: Note[]; notebooks: Notebo
       <div className="sidebar-scroll">
         <div className="nav-group">
           <NavRow view={{ type: 'all' }} icon={<Library size={15} />} label="All notes" count={allCount} />
-          <NavRow view={{ type: 'daily' }} icon={<CalendarDays size={15} />} label="Today" count={openReminders} onClick={() => void openDaily()} />
+          <NavRow view={{ type: 'daily' }} icon={<CalendarDays size={15} />} label="Today" count={dueToday} onClick={() => void openDaily()} />
           <NavRow view={{ type: 'tasks' }} icon={<CircleCheck size={15} />} label="Tasks" count={openTasks} />
           <NavRow view={{ type: 'pdfs' }} icon={<FileText size={15} />} label="PDFs" />
           <NavRow view={{ type: 'pinned' }} icon={<Pin size={15} />} label="Pinned" count={pinnedCount} />
