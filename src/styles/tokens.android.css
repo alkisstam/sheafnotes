@@ -111,6 +111,7 @@
 :root .editor-toolbar > button, :root .editor-toolbar .menu-trigger { width: 48px; height: 48px; }
 :root .editor-toolbar > .toolbar-more { box-shadow: -6px 0 6px var(--raised), 8px 0 0 var(--raised); }
 :root .editor-toolbar select { height: 48px; }
+:root .slash-menu button { min-height: 48px; line-height: 48px; }
 :root .format-menu:not(.link-hint, :has(> .format-link)) { display: grid; grid-template-columns: repeat(5, 48px); }
 :root .format-menu > button, :root .format-link button { width: 48px; height: 48px; }
 :root .format-menu > .format-sep { display: none; }

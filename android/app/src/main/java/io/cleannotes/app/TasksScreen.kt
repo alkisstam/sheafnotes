@@ -1,5 +1,7 @@
 package io.cleannotes.app
 
+import androidx.core.content.edit
+import android.content.Context
 import java.time.LocalDateTime
 import androidx.compose.ui.unit.LayoutDirection
 
@@ -176,21 +178,43 @@ private fun TaskLine(app: App, t: TaskRef, today: String, onOpen: (String) -> Un
     }
 }
 
-/** Asks for notifications, then for exact alarms, when either is missing. */
+/** Runs its argument once notifications, then exact alarms, have been asked for where missing. The answer does not matter: the reminder is saved either way. */
 @Composable
-fun rememberReminderPermission(): () -> Unit {
+fun rememberReminderPermission(): (then: () -> Unit) -> Unit {
     val ctx = LocalContext.current
-    // Without exact alarms, Android may deliver a reminder minutes late; the setting lives on its own system screen.
+    val ui = remember { ctx.getSharedPreferences("ui", Context.MODE_PRIVATE) }
+    var next by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var explaining by remember { mutableStateOf(false) }
+    val finish = { explaining = false; next?.invoke(); next = null }
+    // Without notifications a reminder shows nothing, so its exact time does not matter. Asked once: "Not now" should not come back on every save.
     val askExact = {
-        if (Build.VERSION.SDK_INT >= 31 && !ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms())
-            ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${ctx.packageName}".toUri()))
+        if (Build.VERSION.SDK_INT >= 31 && canNotify(ctx) && !ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms() && !ui.getBoolean("askedExact", false)) explaining = true
+        else finish()
     }
     val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { askExact() }
-    return {
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
-        else askExact()
+    if (explaining && Build.VERSION.SDK_INT >= 31) {
+        val answer = { ui.edit { putBoolean("askedExact", true) }; finish() }
+        AlertDialog(
+            onDismissRequest = answer,
+            title = { Text("Ring on time?") },
+            text = { Text("Android can delay reminders by several minutes unless Sheaf Notes may set exact alarms. You turn this on in system settings.") },
+            confirmButton = {
+                TextButton({
+                    ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${ctx.packageName}".toUri()))
+                    answer()
+                }) { Text("Open settings") }
+            },
+            dismissButton = { TextButton(answer) { Text("Not now") } },
+        )
+    }
+    return { then ->
+        next = then
+        if (Build.VERSION.SDK_INT >= 33 && !canNotify(ctx)) notify.launch(Manifest.permission.POST_NOTIFICATIONS) else askExact()
     }
 }
+
+fun canNotify(ctx: Context) =
+    Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
 /** Picks a due date and an optional reminder time on it; Clear removes both. With [onAddReminder], the reminder row hands off to the reminder page instead. */
 @Composable
@@ -205,7 +229,8 @@ fun DueDialog(initial: String?, initialRemind: String?, onDone: (String?, String
         confirmButton = {
             TextButton(onClick = {
                 val due = state.selectedDateMillis?.let(::millisToKey) ?: remind?.let { dateKey() }
-                onDone(due, remind.takeIf { due != null })
+                val done = { onDone(due, remind.takeIf { due != null }) }
+                if (remind != null && remind != initialRemind) allowReminders(done) else done()
             }) { Text("Set") }
         },
         dismissButton = {
@@ -235,7 +260,6 @@ fun DueDialog(initial: String?, initialRemind: String?, onDone: (String?, String
                 TextButton(onClick = {
                     remind = "%02d:%02d".format(time.hour, time.minute)
                     timing = false
-                    allowReminders()
                 }) { Text("Set") }
             },
             dismissButton = { TextButton(onClick = { timing = false }) { Text("Cancel") } },

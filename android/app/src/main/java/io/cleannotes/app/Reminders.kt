@@ -1,6 +1,5 @@
 package io.cleannotes.app
 
-import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -8,10 +7,8 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -264,7 +261,7 @@ object Reminders {
         val since = lastFired(app)
         val due = due(notes).filter { it.at in (since + 1)..now }
         prefs(app).edit { putLong("lastFired", now) }
-        if (due.isNotEmpty() && (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)) {
+        if (due.isNotEmpty() && canNotify(app)) {
             val nm = app.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_HIGH))
             due.forEach { t ->

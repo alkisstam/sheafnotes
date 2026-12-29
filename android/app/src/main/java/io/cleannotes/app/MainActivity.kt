@@ -212,7 +212,8 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
     // A PDF to open with the note, when the note was opened from the PDFs list.
     var openPdf by rememberSaveable { mutableStateOf<String?>(null) }
     // Out here, so the list keeps its scroll while a note is open in its place, and has its notes on its first frame back.
-    val notes by app.notes.collectAsStateWithLifecycle(emptyList())
+    val read by app.notes.collectAsStateWithLifecycle(null)
+    val notes = read.orEmpty()
     val remindNote = { noteId: String ->
         reminderAttach = noteId
         reminderTask = null
@@ -364,6 +365,7 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
     val listPane = movable<Unit> {
         NoteList(
             app, syncing, snackbar, view, notes, listState, gridState, dailyDay,
+            loaded = read != null,
             onView = { view = it },
             onSync = { runSync() },
             onOpen = { trail = emptyList(); sideId = null; openPdf = null; openId = it },
