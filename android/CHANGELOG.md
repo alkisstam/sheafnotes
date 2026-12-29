@@ -1,5 +1,38 @@
 # Changelog — Android app
 
+## 1.12.0 — 2026-12-29
+
+### Added
+- A bottom bar with Notes, Today, To-dos and PDFs. Notebooks and tags stay in the side menu.
+- A reminder set for a time already past says it won't ring and offers tomorrow. Saving confirms the time it is set for.
+- The reminder's time can be typed, and tapping a value on the time wheels picks it.
+- Undo also shows after moving a note to the Trash from its own menu, and after moving reminders there.
+- Leaving a reminder with unsaved changes asks before dropping them.
+- A note's long-press menu shows its title and has Share and Export.
+- Empty lists say what goes in them.
+
+### Changed
+- Tasks is now called To-dos, in the app and on its widget.
+- Deleting a reminder is now Move to Trash, with Undo instead of a question. To-dos and notes that only lose their reminder still ask.
+- New notes open with the cursor in the title and the keyboard up.
+- A note's header takes less space, and the formatting toolbar sits above the keyboard.
+- Reminders found by search open on the reminder page and show their time.
+- Late reminders say Overdue, not only by color.
+- Week view shows all-day items in full, and calendar ticks are easier to hit.
+- Notification and exact alarm permissions are asked for when a reminder is saved, with the reason.
+- Settings has fewer bold buttons, and choices open in a list. The lock timer shows only once a password is set.
+- Locking a note, or removing its lock, shows its result in the message bar.
+- Text handles in the editor use the app's color.
+
+### Fixed
+- Today's counts in the side menu, month calendar and tile now agree and include to-dos with a date.
+- A repeating reminder saved with a past time starts at its next time instead of never ringing.
+- Changes made in the reminder's time editor are no longer lost on Save.
+- Text typed in a note or reminder is kept when the phone is rotated.
+- Search and closing notes stay fast with many notes.
+- Large text sizes fit, colored notes are easier to read, and TalkBack reads dates, ticks and the time wheels properly.
+- To-do times follow the phone's language and time format.
+
 ## 1.11.0 — 2026-12-03
 
 ### Added
