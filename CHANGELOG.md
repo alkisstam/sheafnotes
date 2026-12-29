@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.9.0 — 2026-12-29
+
+### Added
+- Reminders have a Length field, which sets how long they take in the calendar.
+- A reminder set for a time already past says it won't ring and offers tomorrow. Saving confirms the time it is set for.
+- Empty lists say what goes in them.
+
+### Changed
+- A new look: soft gradient backgrounds, new colors and tidier spacing, in light and dark.
+- Tasks is now called To-dos.
+- Deleting a reminder is now Move to Trash, with Undo instead of a question. To-dos and notes that only lose their reminder still ask.
+- Late reminders say Overdue, not only by color.
+- All-day items in the calendar wrap instead of being cut off.
+- A note's menu is grouped with dividers.
+- To-do times follow your language and time format.
+- The lock timer in Settings shows only once a password is set.
+- On touch screens, ticks, the slash menu and other small buttons are bigger, and calendar items move after a long press, so scrolling no longer drags them.
+
+### Fixed
+- Today's counts in the sidebar, month calendar and tile now agree and include to-dos with a date.
+- On phones the toolbar's buttons no longer overlap.
+- Faded text and colored notes are easier to read, and keyboard focus is shown on a reminder's date, time and repeat.
+- Focus returns to where it was after closing a dialog or menu, and screen readers announce dialogs and menus properly.
+- The app loads less at startup, and long note lists open faster.
+
 ## 1.8.0 — 2026-12-03
 
 ### Added
