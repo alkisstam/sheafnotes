@@ -59,7 +59,7 @@ Throwaway work. Nothing from this task is kept except the results. **If any answ
 **Files:**
 - Modify: `docs/superpowers/specs/2026-12-30-folder-sync-design.md` (add a "Results" list under "To prove first")
 
-- [ ] **Step 1: Desktop folder access after a restart**
+- [x] **Step 1: Desktop folder access after a restart**
 
 Use a separate profile, so the user's own notes are not touched:
 
@@ -87,7 +87,7 @@ Pass: with the app swiped away, the worker finishes both rounds, exactly one `sp
 
 If renaming over an existing file makes a second file, record that `write` must delete the old file first. This is not a "no".
 
-- [ ] **Step 4: An image that arrives after its note**
+- [x] **Step 4: An image that arrives after its note**
 
 Web: in `npm run dev`, open a note containing a `noteImage` whose id is not in `db.images`, then add the image to `db.images`. Android: do the same by adding the attachment row and its bytes while the note is open.
 
@@ -201,7 +201,7 @@ export interface SyncFolder {
 }
 export const folderSupported: boolean;                   // 'showDirectoryPicker' in window
 export function browserFolder(handle: FileSystemDirectoryHandle): SyncFolder;
-export function inspectFolder(folder: SyncFolder): Promise<'synced' | 'empty' | 'other'>;
+export function inspectFolder(folder: SyncFolder): Promise<'synced' | 'online' | 'empty' | 'other'>;
 export function wordsFit(folder: SyncFolder, words: string): Promise<boolean>;
 export function folderPass(folder: SyncFolder, words: string): Promise<{ changed: boolean; unread: number }>;
 export function turnOnFolder(handle: FileSystemDirectoryHandle, words: string): Promise<void>;
@@ -220,7 +220,7 @@ Use `memoryFolder()`, a `SyncFolder` over a `Map` with a settable modified time 
 
 | Test | Assertions |
 |---|---|
-| `inspects a folder` | `.stfolder` and `desktop.ini` only → `empty`; `photo.jpg` → `other`; one valid notes file name → `synced` |
+| `inspects a folder` | `.stfolder` and `desktop.ini` only → `empty`; `photo.jpg` → `other`; one valid notes file name → `synced`; only `notes-x.sheafenc.drivecraft` → `online` |
 | `moves notes, notebooks, images and PDFs` | device B has equal rows, image type and bytes, and PDF bytes |
 | `keeps both libraries when joining` | A had note 1, B had note 2; after passes A, B, A both have both |
 | `settles edits and deletes` | the newer edit wins on both; a note deleted on A after B's edit is gone on both, and B's old file does not bring it back |
@@ -274,7 +274,7 @@ Decisions the tests don't settle:
 - Consumes: `folderSupported`, `browserFolder`, `inspectFolder`, `wordsFit`, `turnOnFolder`, `changeFolder`, `turnOffFolder`, `newWords`, `parseWords`, `syncNow`.
 - Produces: `<FolderSync />`, shown in the Sync section.
 
-- [ ] **Step 1: Off state.** Show **Use a folder** beside the server form when `folderSupported`. When it isn't, one hint line: "Folder sync needs the desktop app, or Chrome or Edge on a computer." Picking a folder leads to the three outcomes in the spec's table. Cancelling the picker does nothing.
+- [ ] **Step 1: Off state.** Show **Use a folder** beside the server form when `folderSupported`. When it isn't, one hint line: "Folder sync needs the desktop app, or Chrome or Edge on a computer." Picking a folder leads to the three outcomes in the spec's table, or to the "only online" message from its results. While folder sync is on, a missing image says "This image has not arrived yet" (`src/editor/ImageBlock.tsx`). Cancelling the picker does nothing.
 
 - [ ] **Step 2: Words.** The new-words dialog shows the numbered grid, warnings and buttons from the spec. Sync turns on only after **I've saved them**; closing the dialog leaves it off. The enter-words dialog has one text area, with the two error messages from the spec for a typo and for words that don't fit.
 
@@ -308,7 +308,7 @@ interface SyncFolder {
     fun remove(path: String)
 }
 class TreeFolder(context: Context, tree: Uri) : SyncFolder
-enum class FolderState { SYNCED, EMPTY, OTHER }
+enum class FolderState { SYNCED, ONLINE, EMPTY, OTHER }
 class FolderSync(context: Context, db: AppDb, sync: Sync) {
     fun inspect(folder: SyncFolder): FolderState
     fun wordsFit(folder: SyncFolder, words: String): Boolean
@@ -333,7 +333,7 @@ Preferences in the existing `sync` file: `tree`, `words`, `device`, `seen` (JSON
 - [ ] **Step 3: Implement `FolderSync` and `TreeFolder`**
 
 - Stream attachments both ways through a temporary file in `blobs`, and move them into place only after the last chunk is verified.
-- `TreeFolder.write` writes `<name>.tmp`, then renames. Use Task 1's finding on replacing an existing file. Remove a leftover `.tmp` file of its own before writing.
+- `TreeFolder.write` writes `<name>.tmp`, deletes the old file, then renames, because renaming onto an existing name makes `name (1).ext`. Remove a leftover `.tmp` file of its own before writing.
 - Query names, sizes and times in one cursor per directory.
 - A `SecurityException` or a missing root becomes `SyncError("The sync folder can't be opened. Choose it again.")`.
 
@@ -357,7 +357,7 @@ Preferences in the existing `sync` file: `tree`, `words`, `device`, `seen` (JSON
 
 - [ ] **Step 1: Off state.** Settings → Sync lists **Connect to server** and **Use a folder**. The second one's note: "Notes are encrypted. Another app, such as Syncthing, has to copy the folder in both directions."
 
-- [ ] **Step 2: `FolderScreen`.** Choose the folder with `OpenDocumentTree`, keep the permission, then the same three outcomes as the web. Joining offers **Scan code** with the existing scanner, and a text field. A scanned server code gives "That is a server code. Use Connect to server." Starting shows the words with **Copy words** and **I've saved them**. Leaving before the end releases the permission and leaves sync off. The words and the state survive rotation.
+- [ ] **Step 2: `FolderScreen`.** Choose the folder with `OpenDocumentTree`, keep the permission, then the same outcomes as the web. Joining offers **Scan code** with the existing scanner, and a text field. A scanned server code gives "That is a server code. Use Connect to server." Starting shows the words with **Copy words** and **I've saved them**. Leaving before the end releases the permission and leaves sync off. The words and the state survive rotation.
 
 - [ ] **Step 3: On state.** **Sync now** (with unread files in its note), **Add a device** (words only, since drawing a QR code would need a new dependency), **Change folder** and **Turn off**, which asks first: "This phone stops syncing. Your notes stay here and in the folder."
 
@@ -378,11 +378,12 @@ Preferences in the existing `sync` file: `tree`, `words`, `device`, `seen` (JSON
   - A note with an image and a PDF, and a locked note, go both ways.
   - Edit the same note on both devices while offline: the newer edit wins on both.
   - A change made on the computer reaches the phone while its app is closed.
-  - Both devices are restarted and sync without asking for access.
+  - Both devices are restarted and sync without asking for access. For the phone this was not tested in Task 1.
+  - DriveCraft carries changes both ways, once its Google Drive sync works again.
   - Turn off, then on again with the same words: no second notes file for that device.
   - Turn off folder sync and turn on server sync: every note reaches the server.
 
-- [ ] **Step 2: README.** A "Sync through a folder" section: setup, adding a device, Syncthing on Android, which browsers work, what the storage provider can see, lost words, leaked words. Move the older auto-backup section below it and say folder sync is the better choice for syncing.
+- [ ] **Step 2: README.** A "Sync through a folder" section: setup, adding a device, keeping the folder on the device and not on demand, Syncthing on Android, which browsers work, what the storage provider can see, lost words, leaked words. Move the older auto-backup section below it and say folder sync is the better choice for syncing.
 
 - [ ] **Step 3: PRODUCT.md.** Positioning and constraints mention folder sync. Add "sync words" and "sync folder" to the terminology.
 

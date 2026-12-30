@@ -138,7 +138,7 @@ Properties to keep:
 - **Old files are harmless.** Newer edits and tombstones win, so an old copy cannot bring back a deleted note. This relies on tombstones being kept forever, as they are today.
 - **Deleted text goes away.** It leaves each device's file the next time that device syncs. A device that never returns keeps its last file in the folder.
 
-On Android, files are written to a temporary name and then renamed. The browser's file API already replaces a file only when it is closed.
+On Android, files are written to a temporary name, the old file is deleted, and the new one is renamed. If that is interrupted, the next run finds the file missing and writes it again. The browser's file API already replaces a file only when it is closed.
 
 ## Device state
 
@@ -179,6 +179,24 @@ Try these before building the rest, because a "no" changes the design:
 2. DriveCraft uploads a file the desktop app rewrites in its Google Drive folder, and brings down changes made elsewhere.
 3. Android keeps access to a folder that Syncthing fills, and can rename files in it from the background worker.
 4. An open note shows an image that arrives after the note. If it doesn't, reopening the note must be enough.
+
+### Results, 2026-12-30
+
+1. **Desktop access after a restart: yes.** Electron 45.2.2, CachyOS, separate profile. After all its processes were stopped and started again, the saved folder still reported `granted` and a 5 MB file was rewritten, with no prompt.
+2. **DriveCraft: not tested yet.** Version 0.31.0. Its Google Drive sync on this computer has failed since 28 December, because it refuses to pass on 452 deletions out of 513 files. From its settings and documentation:
+   - It syncs every 10 minutes by default, so changes can take that long in each direction.
+   - A new top-level folder is not synced until it is set to **On**.
+   - In an **On demand** folder, a file from another device is an empty `name.drivecraft` placeholder, so its content never arrives by itself.
+   - Conflict copies are called `name.conflict1.ext`. The file name rule already ignores them.
+3. **Android in the background:** yes, with two parts left. Galaxy S25+, Android 17, a separate test app that was closed and had no running process. Its worker started 2 minutes later, read a file the computer had changed in the meantime, and wrote, renamed and deleted files in the chosen folder. Renaming onto an existing name does not replace it but makes `name (1).ext`, so the old file has to be deleted first. Not tested: a phone restart, and a folder filled by Syncthing, which is not installed on the phone or the computer. The computer changed the file over USB instead.
+4. **Late image: yes on the web.** An open note showed the image at once, and the note was not changed. On Android, the code loads a note's images each time the note is opened, so reopening should be enough. That was read, not run; the real-device run in the plan covers it.
+
+What this changes:
+
+- When a folder holds `notes-….sheafenc.<something>` placeholders, the app says: "The files in this folder are only online. Set the folder to stay on this device in your cloud app."
+- The README says to keep the folder on the device, not on demand.
+- While folder sync is on, a missing image says "This image has not arrived yet" instead of "This image is no longer on this device".
+- The refused deletions are nearly all Ardia sync files. Ardia writes many small files and deletes them later, which probably set this off. Our design rewrites one file per device and seldom deletes, so it is much less likely to.
 
 ## Our calls
 
