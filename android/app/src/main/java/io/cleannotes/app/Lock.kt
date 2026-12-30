@@ -28,6 +28,12 @@ private fun fileIdsIn(content: JSONObject): JSONArray {
     return JSONArray(ids.toList())
 }
 
+/** PDF and image ids a note uses, also when its content is encrypted. */
+fun noteFileIds(n: JSONObject): List<String> {
+    val ids = if (n.optJSONObject("locked") != null) n.optJSONArray("fileIds") else n.optJSONObject("content")?.let(::fileIdsIn)
+    return ids?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty()
+}
+
 /**
  * Locked notes, as src/lib/lock.ts on the web: one app password wraps a random data key, and each locked note carries
  * a copy of that wrapped key, so any device with the password can open it. Titles, tags and notebooks stay readable;

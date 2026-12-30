@@ -319,33 +319,35 @@ class FolderSync(context: Context, db: AppDb, sync: Sync) {
     suspend fun pass(folder: SyncFolder, words: String): Int // files that could not be read
 }
 // Sync.kt
-fun useFolder(tree: Uri, words: String)
-fun changeFolder(tree: Uri) // same rules as the web
+suspend fun useFolder(tree: Uri, words: String) // the caller starts the first sync
+suspend fun changeFolder(tree: Uri) // same rules as the web
 fun folderName(): String?   // null when syncing with a server
 fun folderWords(): String?
 val unread: MutableStateFlow<Int>
 ```
 
-Preferences in the existing `sync` file: `tree`, `words`, `device`, `seen` (JSON), `hash`, `unread`. `unpair()` clears all but `device` and releases the folder permission.
+Preferences in the existing `sync` file: `tree`, `folder` (its name, so showing it needs no file access), `words`, `device`, `seen` (JSON), `hash`, `unread`. `unpair()` clears all but `device` and releases the folder permission.
 
-- [ ] **Step 1: Write the failing tests:** every row of Task 3's table, against a `SyncFolder` over a temporary directory. Two databases stand for two devices. Add:
+- [x] **Step 1: Write the failing tests:** every row of Task 3's table, against a `SyncFolder` over a temporary directory. Two databases stand for two devices. Add:
   - `openTheWebsFiles`: a notes file and an image file from the web, stored in `crypto-vectors.json` as `folder.notes` and `folder.image`, merge correctly. The web gets the matching test for files made by Android.
   - `keepsFieldsItDoesNotKnow`: a note with an extra JSON field still has it after a trip through the folder.
 
-- [ ] **Step 2: Run the Android tests.** Expected: FAIL.
+- [x] **Step 2: Run the Android tests.** Expected: FAIL.
 
-- [ ] **Step 3: Implement `FolderSync` and `TreeFolder`**
+- [x] **Step 3: Implement `FolderSync` and `TreeFolder`**
 
 - Stream attachments both ways through a temporary file in `blobs`, and move them into place only after the last chunk is verified.
 - `TreeFolder.write` writes `<name>.tmp`, deletes the old file, then renames, because renaming onto an existing name makes `name (1).ext`. Remove a leftover `.tmp` file of its own before writing.
 - Query names, sizes and times in one cursor per directory.
 - A `SecurityException` or a missing root becomes `SyncError("The sync folder can't be opened. Choose it again.")`.
 
-- [ ] **Step 4: Connect it.** `Sync.run()` runs a folder pass when `tree` is set, otherwise the server passes. `paired` is true for either. `SyncWorker`'s network constraint applies only to server sync. Existing callers of `run()`, `runInBackground()` and `schedule()` stay as they are.
+- [x] **Step 4: Connect it.** `Sync.run()` runs a folder pass when `tree` is set, otherwise the server passes. `paired` is true for either. `SyncWorker`'s network constraint applies only to server sync. Existing callers of `run()`, `runInBackground()` and `schedule()` stay as they are.
 
-- [ ] **Step 5: Run the Android tests and `npm test`.** Expected: PASS, including `SyncMergeTest` and `BackupCryptoTest`.
+- [x] **Step 5: Run the Android tests and `npm test`.** Expected: PASS, including `SyncMergeTest` and `BackupCryptoTest`.
 
-- [ ] **Step 6: Commit** `Sync through an encrypted folder on Android`
+  `TreeFolder` was tested against a stand-in for Android's storage provider. The app itself has not run on a phone yet; that is Task 7.
+
+- [x] **Step 6: Commit** `Sync through an encrypted folder on Android`
 
 ---
 

@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { baseNote, deleteForever } from '../src/lib/actions';
-import { sealFile, u32 } from '../src/lib/crypto';
+import { sealFile, u32, unb64 } from '../src/lib/crypto';
 import { db, getMeta, setMeta } from '../src/lib/db';
 import {
   browserFolder, changeFolder, folderPass, folderSync, inspectFolder, turnOffFolder, turnOnFolder, wordsFit, type SyncFolder,
@@ -181,6 +182,23 @@ describe('a sync run', () => {
       expect(await db.files.get('pdf1')).toMatchObject({ pageTexts: ['page text'], thumb: 'data:x' });
       const pdf = (await db.blobs.get('pdf1'))!.blob;
       expect([pdf.type, await pdf.text()]).toEqual(['application/pdf', '%PDF bytes']);
+    });
+  });
+
+  it('opens the files Android makes', async () => {
+    const { words: theirs, android } = JSON.parse(readFileSync(new URL('./fixtures/crypto-vectors.json', import.meta.url), 'utf8')).folder;
+    for (const path of Object.keys(android)) await put(path, unb64(android[path]));
+    await asDevice('b', async () => {
+      expect(await folderPass(folder, theirs)).toEqual({ changed: true, unread: 0 });
+      expect(await db.notes.get('note-android')).toMatchObject({
+        title: 'Από το κινητό', text: 'a / b', notebookId: 'nb-2', tags: ['work/clients'], pinned: true, updatedAt: 2000, trashedAt: null,
+      });
+      expect(await db.notebooks.get('nb-2')).toEqual({ id: 'nb-2', name: 'Work', createdAt: 5, updatedAt: 6 });
+      expect((await db.tombstones.get('gone'))?.deletedAt).toBe(1500);
+      const { blob } = (await db.images.get('img-2'))!;
+      expect([blob.type, await blob.text()]).toEqual(['image/png', 'pixels']);
+      expect(await db.files.get('pdf-2')).toMatchObject({ pageTexts: ['page text'], createdAt: 1300 });
+      expect(await (await db.blobs.get('pdf-2'))!.blob.text()).toBe('%PDF bytes');
     });
   });
 

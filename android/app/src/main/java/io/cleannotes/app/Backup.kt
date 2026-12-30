@@ -15,6 +15,10 @@ import java.io.File
 import java.io.OutputStream
 import java.util.UUID
 
+/** Same check as the web: whether this looks like a note. */
+fun validNote(n: JSONObject) = n.opt("id") is String && n.optJSONObject("content")?.optString("type") == "doc" &&
+    n.opt("tags") is JSONArray && n.opt("updatedAt") is Number
+
 /** Reads and writes the web app's backup file (buildBackup and importBackup in src/lib/backup.ts), so either side can restore the other's. */
 class Backup(private val context: Context, private val db: AppDb, private val sync: Sync) {
     private val blobDir = File(context.filesDir, "blobs")
@@ -107,12 +111,7 @@ class Backup(private val context: Context, private val db: AppDb, private val sy
                 }
                 r.endObject()
             }
-            // Same check as the web: the right format, and notes that look like notes.
-            val valid = { n: JSONObject ->
-                n.opt("id") is String && n.optJSONObject("content")?.optString("type") == "doc" &&
-                    n.opt("tags") is JSONArray && n.opt("updatedAt") is Number
-            }
-            if (format != "clean-notes-backup" || !notes.all(valid)) throw IllegalArgumentException(NOT_BACKUP)
+            if (format != "clean-notes-backup" || !notes.all(::validNote)) throw IllegalArgumentException(NOT_BACKUP)
             // A PDF record is only kept with its bytes, as when syncing.
             val pdfs = files.filter { File(blobDir, it.getString("id")).exists() }
                 .map { AttachmentRow(it.getString("id"), "files", it.optLong("createdAt"), it.toString()) }

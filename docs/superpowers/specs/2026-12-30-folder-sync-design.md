@@ -128,7 +128,7 @@ It runs when server sync does: about a minute after a change, on returning to th
 3. Fetch attachments that a local note uses, this device lacks and the folder has.
 4. Write attachments that a local note uses and the folder lacks.
 5. Build this device's notes file. Write it if its content differs from the last one written, compared by a stored SHA-256 that leaves out `exportedAt`, or if the file is missing from the folder.
-6. Delete an attachment file only if no local note uses it, it is over 7 days old, and every notes file in the folder was read without error.
+6. Delete an attachment file only if no local note uses it, it is over 7 days old, and every notes file in the folder was read without error. On Android, a file whose time the storage does not report is kept.
 
 Properties to keep:
 
