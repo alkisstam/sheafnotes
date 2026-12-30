@@ -127,6 +127,8 @@ export interface BackupHeader {
   cipher: 'AES-256-GCM';
   chunk: number;
   nonce: string;
+  /** The path of a file in a sync folder, so one file cannot be passed off as another. */
+  name?: string;
 }
 
 export const newBackupHeader = (salt: Uint8Array, iterations = ITERATIONS): BackupHeader => ({
@@ -138,7 +140,7 @@ export const newBackupHeader = (salt: Uint8Array, iterations = ITERATIONS): Back
   nonce: b64(random(8)),
 });
 
-const u32 = (n: number) => {
+export const u32 = (n: number) => {
   const b = new Uint8Array(4);
   new DataView(b.buffer).setUint32(0, n);
   return b;
@@ -218,4 +220,27 @@ export async function decryptBlob(blob: Blob, key: CryptoKey): Promise<Blob> {
   }
   if (!parts.length) throw new WrongPassword('Wrong password, or the file is damaged.');
   return new Blob(parts, { type: 'application/json' });
+}
+
+// ---- Sync folder files: the same format, with the 24 words as the password. ----
+
+/** The words already hold 256 random bits, so stretching them would only cost time. */
+const WORD_ITERATIONS = 1;
+
+export async function sealFile(data: Blob, words: string, name: string): Promise<Blob> {
+  const salt = random(16);
+  const header = { ...newBackupHeader(salt, WORD_ITERATIONS), name };
+  return encryptBlob(data, await deriveKey(words, salt, WORD_ITERATIONS), header);
+}
+
+/** Throws WrongPassword for other words, another file's contents, or a damaged or half-copied file. */
+export async function openFile(file: Blob, words: string, name: string): Promise<Blob> {
+  try {
+    const { header } = await readBackupHeader(file);
+    // The header is not verified yet, so its iterations could otherwise keep the app busy for hours.
+    if (header.name !== name || header.iterations !== WORD_ITERATIONS) throw new WrongPassword();
+    return await decryptBlob(file, await deriveKey(words, unb64(header.salt), WORD_ITERATIONS));
+  } catch {
+    throw new WrongPassword('Wrong words, or the file is damaged.');
+  }
 }

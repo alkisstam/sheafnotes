@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Bell, BellOff, Download, FileClock, Lock, LockKeyhole, FolderPlus, Laptop, Moon, QrCode, RefreshCw, Sun, Upload, X } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Bell, BellOff, Download, FileClock, Lock, LockKeyhole, FolderPlus, Laptop, Moon, QrCode, RefreshCw, Sun, Upload } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { autoBackupEncrypted, autoBackupSupported, chooseBackupFile, exportBackup, importBackup, NeedsPassword, setAutoBackupPassword, stopAutoBackup } from '../lib/backup';
 import { WrongPassword } from '../lib/crypto';
 import { askToUnlock, changePassword, LOCK_AFTER_DEFAULT, localVault, lockNow, setLockAfter } from '../lib/lock';
@@ -15,42 +15,14 @@ import { changeTags, createNotebook, patchNotes } from '../lib/actions';
 import { HUES, noteBg, PALETTES } from '../lib/colors';
 import { EXPORT_FORMATS, exportNotes, shareFormats, type ExportMode } from '../lib/export';
 import { normalizeTag } from '../lib/tags';
-import { useModal } from './Overlay';
+import { FolderSync } from './FolderSync';
+import { Modal } from './Overlay';
 
 export const THEMES: { id: ThemePref; label: string; icon: typeof Sun }[] = [
   { id: 'system', label: 'System', icon: Laptop },
   { id: 'light', label: 'Light', icon: Sun },
   { id: 'dark', label: 'Dark', icon: Moon },
 ];
-
-function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const id = useId();
-  useModal(ref);
-  return (
-    <dialog
-      ref={ref}
-      className="dialog"
-      aria-labelledby={id}
-      data-wide={wide}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={(e) => {
-        if (e.target === ref.current) onClose();
-      }}
-    >
-      <div className="dialog-body">
-        <header>
-          <h2 id={id}>{title}</h2>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><X size={16} /></button>
-        </header>
-        {children}
-      </div>
-    </dialog>
-  );
-}
 
 function Prompt({ dialog, close }: { dialog: Extract<DialogState, { kind: 'prompt' }>; close: () => void }) {
   const [value, setValue] = useState(dialog.value);
@@ -387,7 +359,7 @@ function Settings({ close }: { close: () => void }) {
   const sync = useLiveQuery(async () => {
     const on = !!(await db.meta.get('syncToken'))?.value;
     const at = (await db.meta.get('syncedAt'))?.value as number | undefined;
-    return { on, at };
+    return { on, at, folder: !!(await db.meta.get('folderHandle')) };
   }, []);
   const [token, setToken] = useState('');
   // The desktop app has no server behind it, so it asks for one; the web app syncs with the server it came from.
@@ -430,11 +402,13 @@ function Settings({ close }: { close: () => void }) {
       <RemindersSettings />
 
       <Section title="Sync">
-        <p>
-          {window.desktop
-            ? 'Keep your devices in step through your Sheaf Notes server. Notes are sent to that server over HTTPS.'
-            : 'Keep your devices in step through the server this app is hosted on. Notes are sent to that server over HTTPS.'}
-        </p>
+        {!sync?.folder && (
+          <p>
+            {window.desktop
+              ? 'Keep your devices in step through your Sheaf Notes server. Notes are sent to that server over HTTPS.'
+              : 'Keep your devices in step through the server this app is hosted on. Notes are sent to that server over HTTPS.'}
+          </p>
+        )}
         {sync?.on ? (
           <>
             <div className="setting">
@@ -468,7 +442,7 @@ function Settings({ close }: { close: () => void }) {
               </>
             )}
           </>
-        ) : (
+        ) : !sync?.folder && (
           <form
             className="settings-row"
             onSubmit={async (e) => {
@@ -506,6 +480,7 @@ function Settings({ close }: { close: () => void }) {
             </button>
           </form>
         )}
+        <FolderSync />
         <p className="dialog-hint">Changes sync about a minute after you make them, and when you come back to the app. If a note was edited on two devices, the newer edit wins.</p>
       </Section>
 

@@ -126,12 +126,19 @@ object Crypto {
         return got == head.size && isEncryptedBackup(head)
     }
 
-    /** Streams an encrypted backup; nothing is written for good until close(), which writes the final chunk. */
+    /** Sync folder files use the 24 words, which already hold 256 random bits, so stretching them would only cost time. */
+    const val WORD_ITERATIONS = 1
+
+    /**
+     * Streams an encrypted backup; nothing is written for good until close(), which writes the final chunk.
+     * A sync folder file also gets its path as [name], so one file cannot be passed off as another.
+     */
     class EncryptingOutputStream(
         private val out: OutputStream,
         password: String,
         iterations: Int = ITERATIONS,
         private val chunk: Int = CHUNK,
+        name: String? = null,
     ) : OutputStream() {
         private val salt = random(16)
         private val nonce = random(8)
@@ -139,6 +146,7 @@ object Crypto {
         private val header = JSONObject()
             .put("kdf", "PBKDF2-SHA256").put("iterations", iterations).put("salt", b64(salt))
             .put("cipher", "AES-256-GCM").put("chunk", chunk).put("nonce", b64(nonce))
+            .put("name", name)
             .toString().toByteArray()
         private val buf = ByteArray(chunk)
         private var len = 0
@@ -184,8 +192,11 @@ object Crypto {
         }
     }
 
-    /** Reads the backup JSON out of an encrypted backup. Throws WrongPassword for a wrong password or changed bytes. */
-    class DecryptingInputStream(private val input: InputStream, password: String) : InputStream() {
+    /**
+     * Reads the backup JSON out of an encrypted backup. Throws WrongPassword for a wrong password or changed bytes.
+     * With a [name], it reads that sync folder file, and any problem with its header is a WrongPassword too.
+     */
+    class DecryptingInputStream(private val input: InputStream, password: String, name: String? = null) : InputStream() {
         private val header: ByteArray get() = headerBytes
         private lateinit var nonce: ByteArray
         private lateinit var key: ByteArray
@@ -197,21 +208,24 @@ object Crypto {
 
         init {
             try {
-                readHeaderInto(password)
-            } catch (e: EOFException) {
-                throw IllegalArgumentException(DAMAGED)
+                readHeaderInto(password, name)
+            } catch (e: Exception) {
+                if (name != null) throw WrongPassword(DAMAGED)
+                throw if (e is EOFException) IllegalArgumentException(DAMAGED) else e
             }
         }
 
         private lateinit var headerBytes: ByteArray
 
-        private fun readHeaderInto(password: String) {
+        private fun readHeaderInto(password: String, name: String?) {
             val magic = input.readExactly(MAGIC.size)
             if (!isEncryptedBackup(magic)) throw IllegalArgumentException("That file is not an encrypted backup.")
             if (input.read() != 1) throw IllegalArgumentException("That encrypted backup was made by a newer version of Sheaf Notes.")
             headerBytes = input.readExactly(ByteBuffer.wrap(input.readExactly(4)).int)
             val h = try { JSONObject(String(header)) } catch (e: Exception) { throw IllegalArgumentException(DAMAGED) }
             require(h.optString("kdf") == "PBKDF2-SHA256" && h.optString("cipher") == "AES-256-GCM") { DAMAGED }
+            // The header is not verified yet, so its iterations could otherwise keep the app busy for hours.
+            require(name == null || h.optString("name") == name && h.getInt("iterations") == WORD_ITERATIONS) { DAMAGED }
             nonce = unb64(h.getString("nonce"))
             key = deriveKey(password, unb64(h.getString("salt")), h.getInt("iterations"))
             next = readChunk() ?: throw WrongPassword(DAMAGED)

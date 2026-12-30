@@ -266,6 +266,7 @@ fun NoteView(app: App, note: NoteRow, state: NoteViewState, pdf: String?, remind
             .put("colors", colors?.let(::JSONObject) ?: JSONObject.NULL)
             .put("pdf", pdf?.let(::JSONObject) ?: JSONObject.NULL)
             .put("remindAt", remindAt ?: JSONObject.NULL)
+            .put("folderSync", app.sync.folder.value != null)
             .put("focusTitle", app.focusNote == note.id)
             .toString()
     }

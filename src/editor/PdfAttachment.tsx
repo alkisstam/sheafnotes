@@ -5,6 +5,7 @@ import { FileText, Lock } from 'lucide-react';
 import { db } from '../lib/db';
 import { formatBytes } from '../lib/files';
 import { useStore } from '../lib/store';
+import { Missing } from './ImageBlock';
 
 function PdfCard({ node, selected }: NodeViewProps) {
   const fileId: string = node.attrs.fileId;
@@ -30,7 +31,7 @@ function PdfCard({ node, selected }: NodeViewProps) {
         </span>
         <span className="pdf-card-text">
           <strong>{node.attrs.name}</strong>
-          <small>{missing ? 'This file is no longer on this device' : file ? `${pages} · ${formatBytes(file.size)}` : ' '}</small>
+          <small>{missing ? <Missing what="file" /> : file ? `${pages} · ${formatBytes(file.size)}` : ' '}</small>
         </span>
         {!missing && <span className="pdf-open">{open ? 'Open' : 'View'}</span>}
       </button>

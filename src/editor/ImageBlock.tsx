@@ -5,10 +5,16 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { AlignEndVertical, AlignStartVertical, Download, ImageOff, Maximize2, Rows2, Trash2, Type, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useModal } from '../components/Overlay';
-import { db } from '../lib/db';
+import { db, getMeta } from '../lib/db';
 import { saveBlob } from '../lib/files';
 import { store } from '../lib/store';
 import type { NoteImage } from '../lib/types';
+
+/** With folder sync, a note can arrive before its attachments. */
+export function Missing({ what }: { what: 'image' | 'file' }) {
+  const syncing = useLiveQuery(() => getMeta('folderHandle').then(Boolean), []);
+  return <>This {what} {syncing ? 'has not arrived yet' : 'is no longer on this device'}</>;
+}
 
 const MIN_WIDTH = 15;
 const SIZES = [
@@ -220,7 +226,7 @@ function ImageView({ node, selected, editor, getPos, updateAttributes, deleteNod
     return (
       <NodeViewWrapper className="image-node" data-drag-handle>
         <div className="image-missing" contentEditable={false}>
-          <ImageOff size={16} /> This image is no longer on this device
+          <ImageOff size={16} /> <Missing what="image" />
         </div>
       </NodeViewWrapper>
     );

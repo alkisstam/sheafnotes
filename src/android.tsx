@@ -10,7 +10,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushEditor, patchNote, setJournalOff } from './lib/actions';
-import { db, uid, writeListeners } from './lib/db';
+import { db, setMeta, uid, writeListeners } from './lib/db';
 import { imageIdsIn, pdfIdsIn } from './lib/doc';
 import { blobSaver } from './lib/files';
 import { noteBg, noteTone } from './lib/colors';
@@ -40,6 +40,8 @@ interface Payload {
   focusTitle?: boolean;
   /** The note is locked in the app, and arrives decrypted. */
   secret?: boolean;
+  /** Synced through a folder, so a missing image or PDF may still arrive. */
+  folderSync?: boolean;
 }
 
 /** Added by the Android app, and only for this page's origin. */
@@ -332,7 +334,7 @@ w.cnClosePdf = () => store.getState().setPdf(null);
 w.cnAck = () => acks.shift()?.();
 
 // Called by the app on open and whenever its copy changes. The page's own database is only a cache for this note.
-w.cnLoad = async ({ note, images, files, dark, deviceFonts, colors, pdf, remindAt, focusTitle, secret }) => {
+w.cnLoad = async ({ note, images, files, dark, deviceFonts, colors, pdf, remindAt, focusTitle, secret, folderSync }) => {
   // A locked note arrives decrypted; keep it out of the plaintext journal.
   setJournalOff(Boolean(secret));
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -362,6 +364,8 @@ w.cnLoad = async ({ note, images, files, dark, deviceFonts, colors, pdf, remindA
         return res.ok ? { ...meta, blob: new Blob([await res.blob()], { type }) } : null;
       }),
   );
+  // Only whether it is set matters here; see Missing in ImageBlock.tsx.
+  await setMeta('folderHandle', folderSync || undefined);
   await db.transaction('rw', [db.notes, db.images, db.files, db.blobs], async () => {
     if (opening) await Promise.all([db.notes.clear(), db.images.clear(), db.files.clear(), db.blobs.clear()]);
     await db.images.bulkPut(loaded.filter((i) => !!i));

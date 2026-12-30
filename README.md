@@ -4,7 +4,7 @@ A local-first note-taking PWA with a three-column interface: notebooks, nested t
 
 ## About
 
-Sheaf Notes is a calm, fast place for notes that stays yours. Everything lives on your device and works offline; there is no account. Organise notes with notebooks and nested tags, keep a daily note, track tasks with due dates and reminders, and keep PDFs and images right next to your writing. When you want your notes everywhere, sync them through your own server.
+Sheaf Notes is a calm, fast place for notes that stays yours. Everything lives on your device and works offline; there is no account. Organise notes with notebooks and nested tags, keep a daily note, track tasks with due dates and reminders, and keep PDFs and images right next to your writing. When you want your notes everywhere, sync them through a folder you already share between devices, or through your own server.
 
 ## Install it
 
@@ -16,7 +16,7 @@ Open [sheafnotes.app](https://sheafnotes.app) in any modern browser and start wr
 - **Android (Chrome):** menu → **Add to Home screen** or **Install app**.
 - **iPhone and iPad (Safari):** Share → **Add to Home Screen**.
 
-Notes are stored in that browser, separate from the desktop and Android apps. To share them between devices, use [Sync](#sync) with your own server, or a [cloud-folder backup](#sync-through-a-cloud-folder).
+Notes are stored in that browser, separate from the desktop and Android apps. To share them between devices, use [Sync](#sync), through a folder or your own server.
 
 ### Desktop (Linux AppImage)
 
@@ -79,7 +79,8 @@ DEPLOY_URL=https://notes.example.com
 | Images | `src/lib/images.ts`, `src/editor/ImageBlock.tsx` | A block that points to a stored file, with its display width as a percentage of the column |
 | Theme | `src/styles/tokens.css` | All colours are variables, with one block each for light and dark |
 | Backup and merge | `src/lib/backup.ts` | `buildBackup` writes the JSON file. `mergeSnapshot` is the one merge used by restore, auto-backup and sync |
-| Sync | `src/lib/sync.ts`, `server/sync.mjs` | A write hook in `db.ts` schedules a run about a minute after changes. Each run pulls the backup file, syncs with the server, then rewrites the file if anything changed |
+| Sync | `src/lib/sync.ts`, `server/sync.mjs` | A write hook in `db.ts` schedules a run about a minute after changes. Each run pulls the backup file, syncs with the folder or server, then rewrites the file if anything changed |
+| Folder sync | `src/lib/folderSync.ts`, `FolderSync.kt` | Each device writes only its own `notes-<device>.sheafenc` and reads the others. Images and PDFs are written once, in `files/`. The key comes from the 24 words in `shared/` |
 
 ## Backups
 
@@ -91,21 +92,58 @@ Settings → **Your data**:
 
 Backups larger than about 500 MB cannot be restored in one go. The app warns you when a backup gets that big.
 
-### Sync through a cloud folder
-
-Put the auto-backup file in a Dropbox, Google Drive or Syncthing folder. On each other computer, choose **Auto-backup to a file** and pick the same file. Each computer merges the file before rewriting it, so changes from all of them end up in every copy. This only works in desktop Chrome and Edge.
-
 ## Sync
 
-Server sync works in every browser, phones included. It needs the app opened from the server that runs the sync service, because the app calls `./api/` on its own address.
+There is no account. Devices sync in one of two ways, and each device uses one at a time:
 
-**On each device:** Settings → **Sync**, paste the sync token, then **Turn on sync**. After that, changes sync about a minute after you make them and whenever you come back to the app. **Sync now** runs a sync straight away. **Turn off** stops sync on that device and keeps its data.
+- **[Through a folder](#sync-through-a-folder)** that another app already copies between your devices, such as Syncthing or Google Drive. No server needed, and everything in the folder is encrypted.
+- **[Through your own server](#sync-through-your-own-server)**, which works in every browser.
 
 **How conflicts are settled:** per note and notebook, the newer edit wins, judged by each device's clock. If one note is edited on two devices while both are offline, the older edit is lost. Notes in the Trash sync with their content, so Trash can be undone on every device.
 
+### Sync through a folder
+
+Works in the Linux app, in desktop Chrome and Edge, and in the Android app. Firefox and Safari can't keep access to a folder.
+
+**First device:**
+
+1. Make an empty folder that your copying app keeps on all your devices.
+2. In Sheaf Notes, open Settings → **Sync** → **Use a folder**, choose it, then **Start syncing here**.
+3. Save the 24 words in a password manager, not in the same cloud storage.
+
+**Each other device:** wait until the folder's files have arrived, choose the same folder in the same place, and enter the 24 words. Any device that syncs shows them again under **Add a device**. On a computer that also shows a QR code, which the Android app can scan.
+
+**When it syncs:** when you open or return to the app, and about a minute after you change something. The Android app also syncs in the background, usually every 15 to 30 minutes, because Android decides the exact moment. A computer window left open but unused catches up when you return to it. The copying app adds its own delay, from seconds with Syncthing to 10 minutes or more with some Google Drive apps.
+
+**Set up the folder so that it works:**
+
+- It has to be copied in **both directions**.
+- Its files have to stay on the device. Turn off "on demand" or "online only" for it, or the notes never arrive.
+- **On Android, use an app such as Syncthing** that copies to a normal folder on the phone. Don't choose a folder inside Google Drive in Android's folder picker: Drive can show an old list of files there until you refresh it in the Drive app.
+- **Let the copying app start with the phone.** Until it runs, nothing arrives. If sync stops after a restart, open that app once and check its start-on-boot setting.
+- Don't put other files in it.
+
+**What the storage provider can see:** how many files there are, their sizes and when they change. Notes, titles, tags, images and PDFs are encrypted with AES-256, and so are their names.
+
+**If you lose the words,** any device that still syncs shows them. If you lose the words and every device, the folder can't be opened.
+
+**If someone else gets the words,** they can read your notes if they also get the folder. Turn sync off on every device, empty the folder, then start again on one device to get new words. Copies they already have, and older versions your storage provider keeps, can still be opened with the old words.
+
+**Turn off** stops sync on that device. Its notes stay there and in the folder.
+
+### Sync through your own server
+
+It needs the app opened from the server that runs the sync service, because the app calls `./api/` on its own address. The Linux and Android apps ask for the server's address instead.
+
+**On each device:** Settings → **Sync**, paste the sync token, then **Turn on sync**. After that, changes sync about a minute after you make them and whenever you come back to the app. **Sync now** runs a sync straight away. **Turn off** stops sync on that device and keeps its data.
+
 **What the server keeps:** the latest version of every note and notebook, plus PDF and image files. Notes deleted forever leave only a tombstone (the id and delete time). PDFs and images that no note uses are removed after each sync. Data goes to the server over HTTPS and is stored unencrypted there.
 
-**Using both auto-backup and sync:** that works. Changes made on a computer that only uses the file reach the server through any device that uses both.
+### Auto-backup file in a cloud folder
+
+An older way, for computers only. [Sync through a folder](#sync-through-a-folder) is the better choice: it is encrypted, includes Android and only sends what changed. Put the auto-backup file in a Dropbox, Google Drive or Syncthing folder. On each other computer, choose **Auto-backup to a file** and pick the same file. Each computer merges the file before rewriting it, so changes from all of them end up in every copy.
+
+It works beside either kind of sync. Changes made on a computer that only uses the file reach the others through any device that uses both.
 
 ### Server setup
 

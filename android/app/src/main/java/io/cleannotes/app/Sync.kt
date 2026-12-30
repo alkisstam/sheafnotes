@@ -1,12 +1,16 @@
 package io.cleannotes.app
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -16,11 +20,14 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.UUID
 
 class SyncError(message: String) : Exception(message)
 
 // Matches client_max_body_size in server/nginx-location.conf.
 const val MAX_UPLOAD = 200L * 1024 * 1024
+
+private const val FOLDER_ACCESS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
 /** Same LWW rule as the web merge: newer edit wins, and a delete at or after the edit wins over it. */
 fun accepts(incoming: Long, current: Long?, diedAt: Long?) =
@@ -45,7 +52,7 @@ fun noteRow(n: JSONObject) = NoteRow(
     parentId = n.str("parentId"),
 )
 
-/** Client for server/sync.mjs. Mirrors serverSync() in src/lib/sync.ts. */
+/** Client for server/sync.mjs, mirroring serverSync() in src/lib/sync.ts, or sync through a folder; never both. */
 class Sync(private val context: Context, private val db: AppDb) {
     private val prefs = context.getSharedPreferences("sync", Context.MODE_PRIVATE)
     private val blobDir = File(context.filesDir, "blobs").apply { mkdirs() }
@@ -53,16 +60,23 @@ class Sync(private val context: Context, private val db: AppDb) {
     private val lock = Mutex()
     private val warnedTooBig = mutableSetOf<String>()
 
-    val paired = MutableStateFlow(prefs.getString("token", null) != null)
+    private val folderSync = FolderSync(context, db, this)
+
+    /** On, through a server or a folder. */
+    val paired = MutableStateFlow(prefs.contains("token") || prefs.contains("tree"))
+    /** Files in the sync folder that could not be read on the last run. */
+    val unread = MutableStateFlow(prefs.getInt("unread", 0))
     val syncedAt = MutableStateFlow(prefs.getLong("syncedAt", 0))
 
     /** Accepts the JSON from the web app's pairing QR code. */
     fun pair(qr: String) {
         val o = JSONObject(qr)
+        if (o.has("words")) throw SyncError("That is a folder code. Use a folder instead.")
         pair(o.getString("url"), o.getString("token"))
     }
 
     fun pair(url: String, token: String) {
+        if (prefs.contains("tree")) throw SyncError("Turn off folder sync first.")
         val base = url.trim().trimEnd('/') + "/"
         require(base.startsWith("https://")) { "The server address must start with https://" }
         require(token.isNotBlank()) { "The token is empty" }
@@ -74,11 +88,77 @@ class Sync(private val context: Context, private val db: AppDb) {
 
     fun address() = prefs.getString("url", null)
 
+    /** Turns sync on through a folder. The caller starts the first sync. */
+    suspend fun useFolder(tree: Uri, words: String) {
+        if (prefs.contains("token")) throw SyncError("Turn off server sync first.")
+        choose(tree, words)
+    }
+
+    /** Moves to another folder, or finds the same one again, with the same words and device id. */
+    suspend fun changeFolder(tree: Uri) = choose(tree, folderWords()!!)
+
+    /** The folder's name, or null when syncing with a server or not at all. */
+    val folder = MutableStateFlow(prefs.getString("folder", null))
+    fun folderWords() = prefs.getString("words", null)
+
+    class Found(val name: String, val synced: Boolean)
+
+    /** What a folder is called and whether devices already sync with it. Throws SyncError if it cannot be used. */
+    suspend fun lookAt(tree: Uri) = withContext(Dispatchers.IO) { usable(TreeFolder(context, tree)) }
+
+    private fun usable(folder: TreeFolder) = when (folderSync.inspect(folder)) {
+        FolderState.ONLINE -> throw SyncError("The files in this folder are only online. Set the folder to stay on this device in your cloud app.")
+        FolderState.OTHER -> throw SyncError("Choose an empty folder, or the one your other devices sync with.")
+        FolderState.SYNCED -> Found(folder.name(), true)
+        FolderState.EMPTY -> Found(folder.name(), false)
+    }
+
+    /** What to tell the user when [run] fails. */
+    fun problem(e: Exception) = when {
+        e is SyncError -> e.message!!
+        folder.value != null -> "Sync failed. It will try again later."
+        else -> "Sync failed. Check your connection."
+    }
+
+    /** Waits for a sync that is still going, so that one cannot save what it saw in the old folder. */
+    private suspend fun choose(tree: Uri, words: String) = lock.withLock {
+        withContext(Dispatchers.IO) {
+            val chosen = TreeFolder(context, tree)
+            val found = usable(chosen)
+            if (found.synced && !folderSync.wordsFit(chosen, words)) throw SyncError("These words don't match this folder, or its files are still arriving.")
+            // Leaving the screen stops it here. From here on nothing suspends, so sync is never left half on.
+            ensureActive()
+            context.contentResolver.takePersistableUriPermission(tree, FOLDER_ACCESS)
+            prefs.getString("tree", null)?.toUri()?.let { if (it != tree) release(it) }
+            prefs.edit {
+                putString("tree", tree.toString()); putString("folder", found.name); putString("words", words)
+                remove("seen"); remove("hash"); remove("unread"); remove("unused")
+                if (!prefs.contains("device")) putString("device", UUID.randomUUID().toString())
+            }
+            folder.value = found.name
+            unread.value = 0
+            paired.value = true
+            SyncWorker.schedule(context)
+        }
+    }
+
+    private fun release(tree: Uri) = try {
+        context.contentResolver.releasePersistableUriPermission(tree, FOLDER_ACCESS)
+    } catch (_: SecurityException) {
+        // Already taken away in Android's settings.
+    }
+
+    /** The device id stays, so turning folder sync on again reuses the same notes file. */
     fun unpair() {
         SyncWorker.cancel(context)
-        prefs.edit { clear() }
+        val tree = prefs.getString("tree", null)
+        val device = prefs.getString("device", null)
+        prefs.edit { clear(); if (device != null) putString("device", device) }
+        tree?.toUri()?.let(::release)
         paired.value = false
+        folder.value = null
         syncedAt.value = 0
+        unread.value = 0
     }
 
     /** Hands the sync to WorkManager, so it finishes after the app closes and waits for a network if there is none. */
@@ -91,10 +171,28 @@ class Sync(private val context: Context, private val db: AppDb) {
     }
 
     suspend fun run() {
-        while (lock.withLock { withContext(Dispatchers.IO) { pass() } }) {}
+        while (lock.withLock { withContext(Dispatchers.IO) { if (prefs.contains("tree")) folderPass() else pass() } }) {}
     }
 
-    /** One sync round. True when the server turned out rebuilt and a second round must send everything. */
+    /** False: a folder never needs a second round. */
+    private suspend fun folderPass(): Boolean {
+        val tree = prefs.getString("tree", null) ?: return false
+        val stillOn = { prefs.getString("tree", null) == tree }
+        val left = try {
+            folderSync.pass(TreeFolder(context, tree.toUri()), folderWords()!!)
+        } catch (e: SyncError) {
+            // Turning sync off closes the folder under a run that is still going.
+            if (stillOn()) throw e else return false
+        }
+        if (!stillOn()) return false
+        val now = System.currentTimeMillis()
+        prefs.edit { putInt("unread", left); putLong("syncedAt", now) }
+        unread.value = left
+        syncedAt.value = now
+        return false
+    }
+
+    /** One sync round with a server. True when the server turned out rebuilt and a second round must send everything. */
     private suspend fun pass(): Boolean {
         val since = prefs.getLong("seq", 0)
         val pushFrom = prefs.getLong("lastPushAt", 0)
@@ -114,11 +212,7 @@ class Sync(private val context: Context, private val db: AppDb) {
         }
         // Skipped, so one file the server refuses does not stop every sync.
         val tooBig = files.filter { File(blobDir, it.id).length() > MAX_UPLOAD }
-        if (tooBig.map { warnedTooBig.add(it.id) }.any { it }) {
-            Handler(Looper.getMainLooper()).post {
-                Toast.makeText(context, "A PDF or image is over 200 MB, too large to sync. It stays on this device.", Toast.LENGTH_LONG).show()
-            }
-        }
+        warnTooBig(tooBig.map { it.id })
         files = files - tooBig.toSet()
         // Bytes go first, so no device ever sees a file record whose bytes are missing.
         for (f in files) {
@@ -172,6 +266,13 @@ class Sync(private val context: Context, private val db: AppDb) {
         prefs.edit { putLong("seq", res.getLong("seq")); putLong("lastPushAt", pushMarker); putLong("syncedAt", now) }
         syncedAt.value = now
         return false
+    }
+
+    /** Says so once per file. */
+    fun warnTooBig(ids: List<String>) {
+        if (ids.map(warnedTooBig::add).any { it }) Handler(Looper.getMainLooper()).post {
+            Toast.makeText(context, "A PDF or image is over 200 MB, too large to sync. It stays on this device.", Toast.LENGTH_LONG).show()
+        }
     }
 
     class MergeResult(val added: Int, val updated: Int, val deleted: Int, val oldest: Long)
