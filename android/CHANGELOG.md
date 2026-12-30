@@ -1,6 +1,6 @@
 # Changelog — Android app
 
-## Unreleased
+## 1.14.0 — 2026-12-30
 
 ### Added
 - Sync through a folder, without a server or an account. Settings → Sync → **Use a folder** takes a folder that an app such as Syncthing copies to your phone. Everything in it is encrypted. To add another device, scan its code or type the 24 words.
