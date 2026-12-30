@@ -71,13 +71,13 @@ In the developer tools console, pick a folder with `showDirectoryPicker({ mode: 
 
 Pass: `queryPermission({ mode: 'readwrite' })` returns `granted` with no prompt, and rewriting the file works.
 
-- [ ] **Step 2: DriveCraft in both directions**
+- [x] **Step 2: DriveCraft in both directions** (done with rclone as the other device, and one rewrite)
 
 This writes to the user's Google Drive, so ask first. Create `~/DriveCraft/Google Drive/Sheaf spike/`. From the app of step 1, write a 5 MB file there and rewrite it three times, a minute apart. Then have the user replace that file and add another through drive.google.com.
 
 Pass: Drive shows the last rewrite as one file (no "(1)" copies, no leftover `.crswap` file), and both web changes appear locally without restarting DriveCraft. Note how long each direction takes.
 
-- [ ] **Step 3: Android folder access in the background**
+- [x] **Step 3: Android folder access in the background** (the restart is left to Task 7)
 
 Needs the user's phone, with Syncthing sharing a folder with the computer. On a throwaway branch `spike/folder`, add a debug button that opens `ACTION_OPEN_DOCUMENT_TREE`, calls `takePersistableUriPermission` for read and write, and schedules a one-time worker 2 minutes later. The worker lists the folder, writes `spike.tmp`, renames it to `spike.sheafenc` with `DocumentsContract.renameDocument`, then repeats the write over the existing file.
 
@@ -93,7 +93,7 @@ Web: in `npm run dev`, open a note containing a `noteImage` whose id is not in `
 
 Pass: the image shows at once, or after reopening the note.
 
-- [ ] **Step 5: Record and clean up**
+- [x] **Step 5: Record and clean up**
 
 Write each result, with date and versions, into the spec. Delete `~/.cache/sheaf-spike`, the spike folders (ask before deleting the one in Drive) and the spike branch. Show the user the results before Task 2.
 
@@ -235,6 +235,7 @@ Use `memoryFolder()`, a `SyncFolder` over a `Map` with a settable modified time 
 | `repairs a wrong clean-up` | delete `files/a` while a note uses it → written again on the next pass |
 | `sees its own file changed elsewhere` | two devices share `folderDevice` → both end with both notes |
 | `stops when the folder is gone` | `list('')` throws `SyncError` → `folderPass` rejects, no writes, notes unchanged |
+| `stops when a known folder is empty` | after one pass, `list` returns only `.stfolder` → `folderPass` rejects with a `SyncError`, no writes, notes unchanged; `changeFolder` to the same folder fills it |
 | `moves to another folder` | `changeFolder` to an empty folder → everything is written there with the same words; to a folder with other words → rejected, old folder kept |
 | `checks the words` | `wordsFit` is true for the right words, false for others |
 | `keeps names and text out of the folder` | no file contains the note title or the image name |
@@ -254,6 +255,7 @@ Decisions the tests don't settle:
 - Set `folderSeen` for a file only after its merge, and for the device's own file after writing it.
 - `turnOnFolder` refuses if `syncToken` is set, and `enableServerSync` refuses if `folderHandle` is set, both with a `SyncError`.
 - `changeFolder` accepts an empty folder, or one where `wordsFit` is true, and clears `folderSeen` and `folderHash`. Otherwise it throws the spec's message for that case.
+- After listing, throw if `inspectFolder` would say `empty` and `folderSeen` has entries: "The sync folder looks empty. If it shouldn't be, restart this device. Otherwise choose the folder again."
 - Messages: "The sync folder can't be opened. Choose it again." when the folder is missing, and "Sync is paused until you allow access to the folder again." for `allowedHandle`.
 - In `syncNow`, the sync step runs `folderSync(…)` when `folderHandle` is set, otherwise `serverSync()`.
 
@@ -379,11 +381,11 @@ Preferences in the existing `sync` file: `tree`, `words`, `device`, `seen` (JSON
   - Edit the same note on both devices while offline: the newer edit wins on both.
   - A change made on the computer reaches the phone while its app is closed.
   - Both devices are restarted and sync without asking for access. For the phone this was not tested in Task 1.
-  - DriveCraft carries changes both ways, once its Google Drive sync works again.
+  - DriveCraft carries the app's own changes both ways.
   - Turn off, then on again with the same words: no second notes file for that device.
   - Turn off folder sync and turn on server sync: every note reaches the server.
 
-- [ ] **Step 2: README.** A "Sync through a folder" section: setup, adding a device, keeping the folder on the device and not on demand, Syncthing on Android, which browsers work, what the storage provider can see, lost words, leaked words. Move the older auto-backup section below it and say folder sync is the better choice for syncing.
+- [ ] **Step 2: README.** A "Sync through a folder" section: setup, adding a device, keeping the folder on the device and not on demand, Syncthing on Android and why not a folder inside Google Drive there, which browsers work, what the storage provider can see, lost words, leaked words. Move the older auto-backup section below it and say folder sync is the better choice for syncing.
 
 - [ ] **Step 3: PRODUCT.md.** Positioning and constraints mention folder sync. Add "sync words" and "sync folder" to the terminology.
 

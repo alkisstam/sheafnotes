@@ -87,6 +87,7 @@ Syncing with the folder "Sheaf Notes". Last synced 2 minutes ago.
 | Valid words, but no notes file opens | "These words don't match this folder, or its files are still arriving." Sync stays off. |
 | A file is half copied | Skipped and tried again next time. If one still fails, Settings says "1 file can't be read yet." |
 | The folder is missing or access was removed | Sync pauses and asks for the folder again. The app never recreates the folder itself. |
+| The folder lists as empty, but this device has synced there before | Sync pauses and writes nothing: "The sync folder looks empty. If it shouldn't be, restart this device. Otherwise choose the folder again." Choosing it again fills it. |
 | The browser wants permission again after a reload | The existing "Resume" message, worded for sync |
 | A PDF or image is over 200 MB | The existing "too large to sync" message |
 
@@ -122,7 +123,7 @@ A 4-byte big-endian length, a JSON record `{ table, data }`, then the raw bytes.
 
 It runs when server sync does: about a minute after a change, on returning to the app, on **Sync now**, and every 15 minutes in the background on Android. In folder mode Android's worker does not wait for a network.
 
-1. Check access to the folder, then list it.
+1. Check access to the folder, then list it. Stop if it is empty and this device has synced there before.
 2. Read every notes file whose size or modified time differs from this device's last successful read or write. That includes its own file: if someone copies the app's data to a second computer, both have the same device id and must still see each other's changes. Validate it like a backup, then merge it with the existing merge. Remember its size and time only after the merge succeeds.
 3. Fetch attachments that a local note uses, this device lacks and the folder has.
 4. Write attachments that a local note uses and the folder lacks.
@@ -183,12 +184,15 @@ Try these before building the rest, because a "no" changes the design:
 ### Results, 2026-12-30
 
 1. **Desktop access after a restart: yes.** Electron 45.2.2, CachyOS, separate profile. After all its processes were stopped and started again, the saved folder still reported `granted` and a 5 MB file was rewritten, with no prompt.
-2. **DriveCraft: not tested yet.** Version 0.31.0. Its Google Drive sync on this computer has failed since 28 December, because it refuses to pass on 452 deletions out of 513 files. From its settings and documentation:
+2. **DriveCraft: yes, both ways.** Version 0.31.0. New files, rewritten files (5 MB) and a new `files/` subfolder arrived on both sides with matching checksums, and no conflict copies. They took 5 and 12 minutes. The other device was simulated with rclone writing to Google Drive, and the computer's files were written by a script, not by the app. From its settings and documentation:
    - It syncs every 10 minutes by default, so changes can take that long in each direction.
    - A new top-level folder is not synced until it is set to **On**.
    - In an **On demand** folder, a file from another device is an empty `name.drivecraft` placeholder, so its content never arrives by itself.
    - Conflict copies are called `name.conflict1.ext`. The file name rule already ignores them.
-3. **Android in the background:** yes, with two parts left. Galaxy S25+, Android 17, a separate test app that was closed and had no running process. Its worker started 2 minutes later, read a file the computer had changed in the meantime, and wrote, renamed and deleted files in the chosen folder. Renaming onto an existing name does not replace it but makes `name (1).ext`, so the old file has to be deleted first. Not tested: a phone restart, and a folder filled by Syncthing, which is not installed on the phone or the computer. The computer changed the file over USB instead.
+3. **Android in the background: yes.** Galaxy S25+, Android 17, a separate test app that was closed and had no running process, and a folder filled by Syncthing 2.2.0. Its worker started 2 minutes later, read a file the computer had changed in the meantime, and wrote a 5 MB file that reached the computer intact. Renaming onto an existing name does not replace it but makes `name (1).ext`, so the old file has to be deleted first. Three things to know:
+   - **Restart:** not tested with our own app. Ardia's access to its folder did survive a phone restart.
+   - **Changing Wi-Fi:** the phone switched networks during the test. Syncthing kept waiting on the old connection, so the file arrived about 4 minutes late.
+   - **Empty listing:** before the restart, Android's storage service listed every folder as empty although the files were there. Restarting the phone fixed it.
 4. **Late image: yes on the web.** An open note showed the image at once, and the note was not changed. On Android, the code loads a note's images each time the note is opened, so reopening should be enough. That was read, not run; the real-device run in the plan covers it.
 
 What this changes:
@@ -196,7 +200,9 @@ What this changes:
 - When a folder holds `notes-….sheafenc.<something>` placeholders, the app says: "The files in this folder are only online. Set the folder to stay on this device in your cloud app."
 - The README says to keep the folder on the device, not on demand.
 - While folder sync is on, a missing image says "This image has not arrived yet" instead of "This image is no longer on this device".
-- The refused deletions are nearly all Ardia sync files. Ardia writes many small files and deletes them later, which probably set this off. Our design rewrites one file per device and seldom deletes, so it is much less likely to.
+- A folder that suddenly lists as empty pauses sync instead of being filled again. See "When something is wrong".
+- The README says to choose a folder on the phone that an app such as Syncthing fills, not one inside Google Drive. Android's picker offers Drive, but its list went stale: a file was still missing 4 minutes after it was in Drive, and showed up only after a refresh in the Drive app.
+- DriveCraft refuses to pass on deletions of more than half an account's files. Ardia's many small files set this off here. Our design rewrites one file per device and seldom deletes, so it is much less likely to.
 
 ## Our calls
 
