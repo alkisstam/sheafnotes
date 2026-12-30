@@ -356,7 +356,7 @@ Preferences in the existing `sync` file: `tree`, `folder` (its name, so showing 
 **Files:**
 - Create: `FolderScreen.kt`
 - Modify: `SettingsScreen.kt`, `MainActivity.kt` (open it the way `PairScreen` is opened)
-- Test: by hand in an emulator. The phone and the scanner are left for Task 7.
+- Test: by hand in an emulator, then on the phone in Task 7. Scanning a code with the camera is not tested.
 
 **Interfaces:**
 - Consumes: `FolderSync.inspect`, `FolderSync.wordsFit`, `Sync.useFolder`, `Sync.changeFolder`, `Sync.folder`, `Sync.folderWords`, `Sync.unread`, `Words`.
@@ -380,7 +380,7 @@ Preferences in the existing `sync` file: `tree`, `folder` (its name, so showing 
 **Files:**
 - Modify: `README.md`, `PRODUCT.md`, `CHANGELOG.md`, `android/CHANGELOG.md`
 
-- [ ] **Step 1: Real run,** with test notes in a separate desktop profile and a debug app on the phone, through a real copied folder:
+- [x] **Step 1: Real run,** with test notes in a separate desktop profile and a debug app on the phone, through a real copied folder:
   - A note with an image and a PDF, and a locked note, go both ways.
   - Edit the same note on both devices while offline: the newer edit wins on both.
   - A change made on the computer reaches the phone while its app is closed.
@@ -389,12 +389,12 @@ Preferences in the existing `sync` file: `tree`, `folder` (its name, so showing 
   - Turn off, then on again with the same words: no second notes file for that device.
   - Turn off folder sync and turn on server sync: every note reaches the server.
 
-- [ ] **Step 2: README.** A "Sync through a folder" section: setup, adding a device, keeping the folder on the device and not on demand, Syncthing on Android and why not a folder inside Google Drive there, which browsers work, what the storage provider can see, lost words, leaked words. Move the older auto-backup section below it and say folder sync is the better choice for syncing.
+- [x] **Step 2: README.** A "Sync through a folder" section: setup, adding a device, keeping the folder on the device and not on demand, Syncthing on Android and why not a folder inside Google Drive there, which browsers work, what the storage provider can see, lost words, leaked words. Move the older auto-backup section below it and say folder sync is the better choice for syncing.
 
-- [ ] **Step 3: PRODUCT.md.** Positioning and constraints mention folder sync. Add "sync words" and "sync folder" to the terminology.
+- [x] **Step 3: PRODUCT.md.** Positioning and constraints mention folder sync. Add "sync words" and "sync folder" to the terminology.
 
-- [ ] **Step 4: Changelogs.** An `## Unreleased` entry in each. No version bump, build, deploy or release: the user asks for those.
+- [x] **Step 4: Changelogs.** An `## Unreleased` entry in each. No version bump, build, deploy or release: the user asks for those.
 
-- [ ] **Step 5: Run everything once more:** `npm test && npm run build`, and the Android tests. Expected: PASS.
+- [x] **Step 5: Run everything once more:** `npm test && npm run build`, and the Android tests. Expected: PASS.
 
-- [ ] **Step 6: Commit** `Document folder sync`
+- [x] **Step 6: Commit** `Document folder sync`

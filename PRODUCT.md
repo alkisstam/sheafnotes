@@ -16,14 +16,14 @@ Sheaf Notes is a calm, fast place for notes that stays yours. It keeps notes, da
 
 ## Positioning
 
-Local-first with no account at all. Sync is optional and runs on the user's own server, a single dependency-free Node file for one user, or through a file in a cloud folder they already have. The whole library exports to one readable JSON file.
+Local-first with no account at all. Sync is optional. It runs through an encrypted folder that another app already copies between the user's devices, or on the user's own server, a single dependency-free Node file for one user. The whole library exports to one readable JSON file.
 
 ## Operating Context
 
 - Web app at sheafnotes.app, installable as a PWA, or self-hosted as static files.
 - Linux desktop app: an AppImage wrapping the same web app in Electron. It runs in the tray so reminders still show.
 - Android app: a separate native app (Compose, Material 3 Expressive), installed from GitHub releases, not Google Play. Its note editor is this repo's web editor in a WebView, so changes to the shared editor styles reach Android. `src/styles/tokens.android.css` keeps its look separate from the web theme.
-- Each install keeps its own data. Devices share notes only through sync or a cloud-folder backup.
+- Each install keeps its own data. Devices share notes only through sync, by folder or server, or an auto-backup file.
 
 ## Capabilities and Constraints
 
@@ -34,16 +34,19 @@ Capabilities:
 - To-dos: every to-do in any note, grouped by due date.
 - Search across notes and PDF text.
 - Locked notes, encrypted with AES-256 under one app-wide password. Titles, tags and notebooks stay visible, and attached PDFs and images are not encrypted.
+- Sync through a folder, encrypted with a key made from 24 words, or through the user's own server. Folder sync works in the desktop app, desktop Chrome and Edge, and on Android.
 - Plain or encrypted backup, restore, auto-backup to a file (desktop Chrome and Edge, and the desktop app).
 
 Constraints:
 - Every feature works offline with data on the device. Sync is never required.
 - Web and Android keep feature parity, with the same names and behaviour. Each keeps its own platform's design.
-- Sync conflicts are settled by the newer edit; the older edit is lost. Data on the sync server is unencrypted, except the text of locked notes.
+- Sync conflicts are settled by the newer edit; the older edit is lost. Data on the sync server is unencrypted, except the text of locked notes. Everything in a sync folder is encrypted.
+- A device syncs with a folder or a server, never both.
+- Lost sync words cannot be recovered once no device syncs with the folder.
 - Light and dark themes, following the system by default.
 - Layouts must work from phone width to wide desktop windows.
 
-Terminology: notebook, tag, sub-note, Today, daily note, to-do (not "task"), reminder, Trash, locked note, sync token.
+Terminology: notebook, tag, sub-note, Today, daily note, to-do (not "task"), reminder, Trash, locked note, sync token, sync words, sync folder.
 
 ## Brand Commitments
 

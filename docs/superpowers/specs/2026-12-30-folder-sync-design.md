@@ -195,6 +195,20 @@ Try these before building the rest, because a "no" changes the design:
    - **Empty listing:** before the restart, Android's storage service listed every folder as empty although the files were there. Restarting the phone fixed it.
 4. **Late image: yes on the web.** An open note showed the image at once, and the note was not changed. On Android, the code loads a note's images each time the note is opened, so reopening should be enough. That was read, not run; the real-device run in the plan covers it.
 
+### Real run, 2026-12-30
+
+Desktop app (Electron 45.2.2, separate profile) and a separate test app on a Galaxy S25+, through a folder copied by Syncthing 2.2.0:
+
+- **Both ways:** a note with an image and a PDF, and a locked note, arrived in each direction. The files reached the other device within 1 to 20 seconds.
+- **Offline edits:** the newer edit won on both devices, tried with each device as the newer one. No conflict copies.
+- **Android app closed:** a change made on the computer arrived at the next scheduled background run, 8 minutes later.
+- **Desktop app restarted:** it kept access to the folder and synced without asking.
+- **Off and on with the same words:** no second notes file for that device.
+- **From folder to server:** all notes and files reached a local sync server.
+- **Phone restarted:** the app kept access to the folder and synced in the background without being opened. The change was made at 23:01 and shown at 23:22. The run was due at 23:11, but Android held it back for 11 minutes. Syncthing had not started by itself 4 minutes after the restart and was opened by hand.
+- **DriveCraft, with the app's own files:** 7 files reached Google Drive in 11 minutes with matching checksums. A notes file uploaded with rclone, as the second device, was on the computer 2 minutes later and its edit showed in the app.
+- **Computer window left open:** it reads the folder at start, when the window gets focus and after its own changes. A window that stays unused does not show new notes until then.
+
 What this changes:
 
 - When a folder holds `notes-….sheafenc.<something>` placeholders, the app says: "The files in this folder are only online. Set the folder to stay on this device in your cloud app."
