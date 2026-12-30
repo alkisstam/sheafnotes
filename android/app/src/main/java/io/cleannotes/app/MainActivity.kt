@@ -194,6 +194,7 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
     // Notes left by following a link, so closing a note returns to the one that linked to it.
     var trail by rememberSaveable { mutableStateOf(listOf<String>()) }
     var connecting by rememberSaveable { mutableStateOf(false) }
+    var addingFolder by rememberSaveable { mutableStateOf(false) }
     // The reminder being added ("new") or edited.
     var reminderId by rememberSaveable { mutableStateOf<String?>(null) }
     // A new reminder's attached note, or the to-do ("noteId/taskId") whose reminder is edited.
@@ -247,7 +248,7 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
             try {
                 app.sync.run()
             } catch (e: Exception) {
-                snackbar.showSnackbar(if (e is SyncError) e.message!! else "Sync failed. Check your connection.")
+                snackbar.showSnackbar(app.sync.problem(e))
             } finally {
                 syncing = false
             }
@@ -259,6 +260,7 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
     LaunchedEffect(paired) {
         if (paired) {
             connecting = false
+            addingFolder = false
             runSync()
         }
     }
@@ -267,6 +269,7 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
         val intent = shared.value ?: return@LaunchedEffect
         if (intent.action in listOf(Reminders.OPEN_NOTE, WidgetActions.NEW_NOTE, WidgetActions.NEW_REMINDER, WidgetActions.EDIT_REMINDER)) {
             connecting = false
+            addingFolder = false
             reminderId = null
             view = "all"
             trail = emptyList()
@@ -295,6 +298,7 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
         } else listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
         val note = app.newNote(title = intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty(), body = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
         connecting = false
+        addingFolder = false
         fromWidget = false
         view = "all"
         trail = emptyList()
@@ -305,8 +309,10 @@ fun NotesApp(app: App, shared: MutableState<Intent?>) {
         shared.value = null
     }
 
-    if (view == "settings" && !connecting) {
-        Box(Modifier.predictiveBack { view = "all" }) { SettingsScreen(app, onBack = { view = "all" }, onConnect = { connecting = true }) }
+    if (addingFolder) {
+        Box(Modifier.predictiveBack { addingFolder = false }) { FolderScreen(app.sync, onBack = { addingFolder = false }) }
+    } else if (view == "settings" && !connecting) {
+        Box(Modifier.predictiveBack { view = "all" }) { SettingsScreen(app, onBack = { view = "all" }, onConnect = { connecting = true }, onFolder = { addingFolder = true }) }
     } else if (view == "trash") {
         Box(Modifier.predictiveBack { view = "all" }) { TrashScreen(app, onBack = { view = "all" }) }
     } else if (connecting) {

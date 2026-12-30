@@ -70,6 +70,7 @@ class Sync(private val context: Context, private val db: AppDb) {
     /** Accepts the JSON from the web app's pairing QR code. */
     fun pair(qr: String) {
         val o = JSONObject(qr)
+        if (o.has("words")) throw SyncError("That is a folder code. Use a folder instead.")
         pair(o.getString("url"), o.getString("token"))
     }
 
@@ -97,27 +98,43 @@ class Sync(private val context: Context, private val db: AppDb) {
     /** Moves to another folder, or finds the same one again, with the same words and device id. */
     suspend fun changeFolder(tree: Uri) = choose(tree, folderWords()!!)
 
-    fun folderName() = prefs.getString("folder", null)
+    /** The folder's name, or null when syncing with a server or not at all. */
+    val folder = MutableStateFlow(prefs.getString("folder", null))
     fun folderWords() = prefs.getString("words", null)
+
+    class Found(val name: String, val synced: Boolean)
+
+    /** What a folder is called and whether devices already sync with it. Throws SyncError if it cannot be used. */
+    suspend fun lookAt(tree: Uri) = withContext(Dispatchers.IO) { usable(TreeFolder(context, tree)) }
+
+    private fun usable(folder: TreeFolder) = when (folderSync.inspect(folder)) {
+        FolderState.ONLINE -> throw SyncError("The files in this folder are only online. Set the folder to stay on this device in your cloud app.")
+        FolderState.OTHER -> throw SyncError("Choose an empty folder, or the one your other devices sync with.")
+        FolderState.SYNCED -> Found(folder.name(), true)
+        FolderState.EMPTY -> Found(folder.name(), false)
+    }
+
+    /** What to tell the user when [run] fails. */
+    fun problem(e: Exception) = when {
+        e is SyncError -> e.message!!
+        folder.value != null -> "Sync failed. It will try again later."
+        else -> "Sync failed. Check your connection."
+    }
 
     /** Waits for a sync that is still going, so that one cannot save what it saw in the old folder. */
     private suspend fun choose(tree: Uri, words: String) = lock.withLock {
         withContext(Dispatchers.IO) {
-            val folder = TreeFolder(context, tree)
-            when (folderSync.inspect(folder)) {
-                FolderState.ONLINE -> throw SyncError("The files in this folder are only online. Set the folder to stay on this device in your cloud app.")
-                FolderState.OTHER -> throw SyncError("Choose an empty folder, or the one your other devices sync with.")
-                FolderState.SYNCED -> if (!folderSync.wordsFit(folder, words)) throw SyncError("These words don't match this folder, or its files are still arriving.")
-                FolderState.EMPTY -> {}
-            }
-            val name = folder.name()
+            val chosen = TreeFolder(context, tree)
+            val found = usable(chosen)
+            if (found.synced && !folderSync.wordsFit(chosen, words)) throw SyncError("These words don't match this folder, or its files are still arriving.")
             context.contentResolver.takePersistableUriPermission(tree, FOLDER_ACCESS)
             prefs.getString("tree", null)?.toUri()?.let { if (it != tree) release(it) }
             prefs.edit {
-                putString("tree", tree.toString()); putString("folder", name); putString("words", words)
+                putString("tree", tree.toString()); putString("folder", found.name); putString("words", words)
                 remove("seen"); remove("hash"); remove("unread")
                 if (!prefs.contains("device")) putString("device", UUID.randomUUID().toString())
             }
+            folder.value = found.name
             unread.value = 0
         }
     }
@@ -136,6 +153,7 @@ class Sync(private val context: Context, private val db: AppDb) {
         prefs.edit { clear(); if (device != null) putString("device", device) }
         tree?.toUri()?.let(::release)
         paired.value = false
+        folder.value = null
         syncedAt.value = 0
         unread.value = 0
     }

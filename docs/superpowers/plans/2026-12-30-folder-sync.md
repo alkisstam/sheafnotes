@@ -356,22 +356,22 @@ Preferences in the existing `sync` file: `tree`, `folder` (its name, so showing 
 **Files:**
 - Create: `FolderScreen.kt`
 - Modify: `SettingsScreen.kt`, `MainActivity.kt` (open it the way `PairScreen` is opened)
-- Test: by hand on the phone
+- Test: by hand in an emulator. The phone and the scanner are left for Task 7.
 
 **Interfaces:**
-- Consumes: `FolderSync.inspect`, `FolderSync.wordsFit`, `Sync.useFolder`, `Sync.changeFolder`, `Sync.folderName`, `Sync.folderWords`, `Sync.unread`, `Words`.
+- Consumes: `FolderSync.inspect`, `FolderSync.wordsFit`, `Sync.useFolder`, `Sync.changeFolder`, `Sync.folder`, `Sync.folderWords`, `Sync.unread`, `Words`.
 
-- [ ] **Step 1: Off state.** Settings → Sync lists **Connect to server** and **Use a folder**. The second one's note: "Notes are encrypted. Another app, such as Syncthing, has to copy the folder in both directions."
+- [x] **Step 1: Off state.** Settings → Sync lists **Connect to server** and **Use a folder**. The second one's note: "Notes are encrypted. Another app, such as Syncthing, has to copy the folder in both directions."
 
-- [ ] **Step 2: `FolderScreen`.** Choose the folder with `OpenDocumentTree`, keep the permission, then the same outcomes as the web. Joining offers **Scan code** with the existing scanner, and a text field. A scanned server code gives "That is a server code. Use Connect to server." Starting shows the words with **Copy words** and **I've saved them**. Leaving before the end releases the permission and leaves sync off. The words and the state survive rotation.
+- [x] **Step 2: `FolderScreen`.** Choose the folder with `OpenDocumentTree`, keep the permission, then the same outcomes as the web. Joining offers **Scan code** with the existing scanner, and a text field. A scanned server code gives "That is a server code. Use Connect to server." Starting shows the words with **Copy words** and **I've saved them**. Leaving before the end releases the permission and leaves sync off. The words and the state survive rotation.
 
-- [ ] **Step 3: On state.** **Sync now** (with unread files in its note), **Add a device** (words only, since drawing a QR code would need a new dependency), **Change folder** and **Turn off**, which asks first: "This phone stops syncing. Your notes stay here and in the folder."
+- [x] **Step 3: On state.** **Sync now** (with unread files in its note), **Add a device** (words only, since drawing a QR code would need a new dependency), **Change folder** and **Turn off**, which asks first: "This phone stops syncing. Your notes stay here and in the folder."
 
-- [ ] **Step 4: Scanner on the server screen.** Scanning a folder code in `PairScreen` gives "That is a folder code. Use a folder instead."
+- [x] **Step 4: Scanner on the server screen.** Scanning a folder code in `PairScreen` gives "That is a folder code. Use a folder instead."
 
-- [ ] **Step 5: Run the Android tests and `./gradlew lintDebug`.** Expected: PASS, no new warnings.
+- [x] **Step 5: Run the Android tests and `./gradlew lintDebug`.** Expected: PASS, no new warnings.
 
-- [ ] **Step 6: Commit** `Android: Add folder sync to Settings`
+- [x] **Step 6: Commit** `Android: Add folder sync to Settings`
 
 ---
 

@@ -64,12 +64,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 
 @Composable
-fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
+fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit, onFolder: () -> Unit) {
     val theme by app.theme.collectAsState()
     val webFonts by app.webFonts.collectAsState()
     val wallpaper by app.wallpaperColors.collectAsState()
     val paired by app.sync.paired.collectAsState()
     val syncedAt by app.sync.syncedAt.collectAsState()
+    val folder by app.sync.folder.collectAsState()
+    val unread by app.sync.unread.collectAsState()
     val scope = rememberCoroutineScope()
     var syncing by remember { mutableStateOf(false) }
     var syncNote by remember { mutableStateOf<String?>(null) }
@@ -79,6 +81,33 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
     val say = { text: String, duration: SnackbarDuration ->
         message?.cancel()
         message = scope.launch { snackbar.showSnackbar(text, duration = duration) }
+    }
+    val syncNow = {
+        syncing = true
+        syncNote = null
+        scope.launch {
+            syncNote = try {
+                app.sync.run()
+                null
+            } catch (e: Exception) {
+                app.sync.problem(e)
+            } finally {
+                syncing = false
+            }
+        }
+    }
+    var showWords by remember { mutableStateOf(false) }
+    var folderNote by remember { mutableStateOf<String?>(null) }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) scope.launch {
+            folderNote = try {
+                app.sync.changeFolder(uri)
+                syncNow()
+                null
+            } catch (e: Exception) {
+                folderProblem(e)
+            }
+        }
     }
     var busy by remember { mutableStateOf(false) }
     var storage by remember { mutableStateOf("") }
@@ -162,28 +191,26 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
             Section("Reminders", "Completed reminders go to the Trash. To-dos in notes are left alone.") {
                 Choices("Delete completed reminders", R.drawable.ic_trash, listOf(0 to "Never", 7 to "After 7 days", 15 to "After 15 days", 30 to "After 30 days"), purge) { app.purgeDays = it; purge = it }
             }
-            Section("Sync") {
+            Section("Sync", if (folder != null) "\"Last synced\" is when this phone last read and wrote the folder. The app that copies it may still be working." else null) {
                 if (paired) {
                     Item(
                         if (syncing) "Syncing…" else "Sync now", R.drawable.ic_refresh_cw,
-                        syncNote ?: if (syncedAt == 0L) "Not synced yet" else "Last synced ${ago(syncedAt)}",
-                        enabled = !syncing, failed = syncNote != null,
-                    ) {
-                        syncing = true
-                        syncNote = null
-                        scope.launch {
-                            syncNote = try {
-                                app.sync.run()
-                                null
-                            } catch (e: Exception) {
-                                if (e is SyncError) e.message else "Sync failed. Check your connection."
-                            } finally {
-                                syncing = false
-                            }
-                        }
-                    }
-                    Item("Disconnect", R.drawable.ic_x, app.sync.address()) { disconnecting = true }
-                } else Item("Connect to server", R.drawable.ic_refresh_cw, "Notes stay on this phone. Connect to a Sheaf Notes server to keep your devices in step.", onClick = onConnect)
+                        syncNote ?: listOfNotNull(
+                            folder?.let { "Syncing with the folder \"$it\"." },
+                            if (syncedAt == 0L) "Not synced yet." else "Last synced ${ago(syncedAt)}.",
+                            when (unread) { 0 -> null; 1 -> "1 file can't be read yet."; else -> "$unread files can't be read yet." },
+                        ).joinToString(" "),
+                        enabled = !syncing, failed = syncNote != null, onClick = { syncNow() },
+                    )
+                    if (folder != null) {
+                        Item("Add a device", R.drawable.ic_plus, "Shows the 24 words the other device asks for.") { showWords = true }
+                        Item("Change folder", R.drawable.ic_folder_input, folderNote, enabled = !syncing, failed = folderNote != null) { folderPicker.launch(null) }
+                        Item("Turn off", R.drawable.ic_x) { disconnecting = true }
+                    } else Item("Disconnect", R.drawable.ic_x, app.sync.address()) { disconnecting = true }
+                } else {
+                    Item("Connect to server", R.drawable.ic_refresh_cw, "Notes stay on this phone. Connect to a Sheaf Notes server to keep your devices in step.", onClick = onConnect)
+                    Item("Use a folder", R.drawable.ic_folder_input, "Notes are encrypted. Another app, such as Syncthing, has to copy the folder in both directions.", onClick = onFolder)
+                }
             }
             Section(
                 "Locked notes",
@@ -213,11 +240,31 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onConnect: () -> Unit) {
     }
     if (disconnecting) AlertDialog(
         onDismissRequest = { disconnecting = false },
-        title = { Text("Disconnect from server?") },
-        text = { Text("This phone stops syncing. Your notes stay here and on the server. To sync again, you will need to pair this phone again.") },
-        confirmButton = { TextButton({ disconnecting = false; app.sync.unpair() }) { Text("Disconnect", color = MaterialTheme.colorScheme.error) } },
+        title = { Text(if (folder != null) "Turn off folder sync?" else "Disconnect from server?") },
+        text = {
+            Text(
+                if (folder != null) "This phone stops syncing. Your notes stay here and in the folder."
+                else "This phone stops syncing. Your notes stay here and on the server. To sync again, you will need to pair this phone again.",
+            )
+        },
+        confirmButton = { TextButton({ disconnecting = false; syncNote = null; folderNote = null; app.sync.unpair() }) { Text(if (folder != null) "Turn off" else "Disconnect", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton({ disconnecting = false }) { Text("Cancel") } },
     )
+    if (showWords) app.sync.folderWords()?.let { words ->
+        AlertDialog(
+            onDismissRequest = { showWords = false },
+            title = { Text("Add a device") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("On the other device, choose the same folder in Settings → Sync and enter these words.")
+                    WordGrid(words)
+                    Text("Anyone with these words and the folder can read your notes.")
+                }
+            },
+            confirmButton = { TextButton({ showWords = false }) { Text("Done") } },
+            dismissButton = { CopyWordsButton(words) },
+        )
+    }
     if (unlocking) UnlockDialog(app) { unlocking = false }
     if (changing) PasswordDialog(
         title = "Change password",

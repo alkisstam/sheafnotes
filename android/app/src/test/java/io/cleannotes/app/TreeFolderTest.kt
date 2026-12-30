@@ -197,7 +197,7 @@ class TreeFolderTest {
         db.dao().put(noteRow(JSONObject().put("id", "n").put("title", "t").put("updatedAt", 5).put("tags", JSONArray()).put("content", JSONObject().put("type", "doc"))))
         sync.useFolder(tree("one"), words)
         assertTrue(sync.paired.value)
-        assertEquals(listOf("one", words, listOf(tree("one"))), listOf(sync.folderName(), sync.folderWords(), held()))
+        assertEquals(listOf("one", words, listOf(tree("one"))), listOf(sync.folder.value, sync.folderWords(), held()))
         assertEquals("no network needed", setOf(NetworkType.NOT_REQUIRED), networks())
         sync.run()
         assertTrue(sync.syncedAt.value > 0)
@@ -209,7 +209,7 @@ class TreeFolderTest {
         assertEquals(1, sync.unread.value)
 
         sync.changeFolder(tree("two"))
-        assertEquals(listOf("two", words, listOf(tree("two")), 0), listOf(sync.folderName(), sync.folderWords(), held(), sync.unread.value))
+        assertEquals(listOf("two", words, listOf(tree("two")), 0), listOf(sync.folder.value, sync.folderWords(), held(), sync.unread.value))
         sync.run()
         assertEquals(listOf(own), file("two").list()!!.toList())
         sync.changeFolder(tree("two"))
@@ -217,7 +217,7 @@ class TreeFolderTest {
 
         sync.unpair()
         assertEquals(setOf("device"), prefs.all.keys)
-        assertEquals(listOf(false, 0L, emptyList<Uri>(), null, null), listOf(sync.paired.value, sync.syncedAt.value, held(), sync.folderName(), sync.folderWords()))
+        assertEquals(listOf(false, 0L, emptyList<Uri>(), null, null), listOf(sync.paired.value, sync.syncedAt.value, held(), sync.folder.value, sync.folderWords()))
         assertTrue(file("two/$own").exists())
         sync.useFolder(tree("two"), words)
         sync.run()
@@ -240,7 +240,26 @@ class TreeFolderTest {
 
         runBlocking { sync.useFolder(tree("two"), words) }
         failsWith("don't match") { sync.changeFolder(tree("one")) }
-        assertEquals(listOf("two", listOf(tree("two"))), listOf(sync.folderName(), held()))
+        assertEquals(listOf("two", listOf(tree("two"))), listOf(sync.folder.value, held()))
+    }
+
+    @Test fun looksWithoutChangingAnything() = runBlocking {
+        assertEquals(listOf("one", false), sync.lookAt(tree("one")).let { listOf(it.name, it.synced) })
+        file("one/notes-x.sheafenc").writeText("x")
+        assertEquals(true, sync.lookAt(tree("one")).synced)
+        file("two/photo.jpg").writeText("x")
+        failsWith("Choose an empty folder") { sync.lookAt(tree("two")) }
+        assertEquals(emptyMap<String, Any>(), prefs.all)
+        assertEquals(emptyList<Uri>(), held())
+    }
+
+    @Test fun tellsFolderAndServerCodesApart() {
+        assertEquals(words, wordsInCode(JSONObject().put("words", words).toString()))
+        failsWith("server code") { wordsInCode("{\"url\":\"https://example.com/\",\"token\":\"t\"}") }
+        failsWith("aren't right") { wordsInCode(JSONObject().put("words", words.replace("art", "zoo")).toString()) }
+        for (other in listOf("", "https://example.com", "{}")) failsWith("not a code from") { wordsInCode(other) }
+        failsWith("folder code") { sync.pair(JSONObject().put("words", words).toString()) }
+        assertFalse(sync.paired.value)
     }
 
     @Test fun usesAServerOrAFolderNeverBoth() {
