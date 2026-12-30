@@ -4,12 +4,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { baseNote, collectOrphanFiles, saveContent } from '../src/lib/actions';
 import { buildBackup, decryptBackup, encryptBackup, importBackup, NeedsPassword } from '../src/lib/backup';
 import {
-  createVault, decryptBlob, deriveKey, encryptBlob, newBackupHeader, openJson, random, rewrapVault, unb64, unlockVault, WrongPassword,
+  createVault, decryptBlob, deriveKey, encryptBlob, newBackupHeader, openFile, openJson, random, readBackupHeader, rewrapVault, sealFile, unb64,
+  unlockVault, WrongPassword,
 } from '../src/lib/crypto';
 import { db } from '../src/lib/db';
 import { changePassword, decryptNote, lockNote, lockNow, noteFileIds, removeLock, setPassword, unlock } from '../src/lib/lock';
 import { store } from '../src/lib/store';
 import type { Note } from '../src/lib/types';
+import { parseWords } from '../src/lib/words';
 
 const vectors = JSON.parse(readFileSync(new URL('./fixtures/crypto-vectors.json', import.meta.url), 'utf8'));
 const doc = (text: string, fileId?: string) => ({
@@ -61,6 +63,49 @@ describe('crypto', () => {
     const swapped = new Uint8Array([...sealed.slice(0, headerEnd), ...sealed.slice(headerEnd + 30, headerEnd + 60), ...sealed.slice(headerEnd, headerEnd + 30), ...sealed.slice(headerEnd + 60)]);
     await expect(decryptBlob(new Blob([swapped]), key)).rejects.toBeInstanceOf(WrongPassword);
     await expect(decryptBlob(new Blob([sealed]), await deriveKey('other', salt, 1000))).rejects.toBeInstanceOf(WrongPassword);
+  });
+});
+
+describe('sync folder files', () => {
+  const words = 'abandon '.repeat(23) + 'art';
+  const otherWords = 'zoo '.repeat(23) + 'vote';
+  const name = 'files/a.sheafenc';
+
+  it('open only with their words and under their own name', async () => {
+    const file = await sealFile(new Blob(['hello']), words, name);
+    expect((await readBackupHeader(file)).header).toMatchObject({ iterations: 1, name });
+    expect(await (await openFile(file, words, name)).text()).toBe('hello');
+    await expect(openFile(file, words, 'files/b.sheafenc')).rejects.toBeInstanceOf(WrongPassword);
+    await expect(openFile(file, otherWords, name)).rejects.toBeInstanceOf(WrongPassword);
+  });
+
+  it('never share a salt', async () => {
+    const salts = await Promise.all([1, 2].map(async () => (await readBackupHeader(await sealFile(new Blob(['hello']), words, name))).header.salt));
+    expect(salts[0]).not.toBe(salts[1]);
+  });
+
+  it('are refused when half copied, wherever the copy stopped', async () => {
+    const file = await sealFile(new Blob(['hello']), words, name);
+    for (const size of [0, 5, 10, 60, file.size - 1]) {
+      await expect(openFile(file.slice(0, size), words, name)).rejects.toBeInstanceOf(WrongPassword);
+    }
+  });
+
+  it('are refused without a name, or when the header asks for slow key stretching', async () => {
+    const salt = random(16);
+    const plain = newBackupHeader(salt, 1);
+    const unnamed = await encryptBlob(new Blob(['hello']), await deriveKey(words, salt, 1), plain);
+    await expect(openFile(unnamed, words, name)).rejects.toBeInstanceOf(WrongPassword);
+    const slow = await encryptBlob(new Blob(['hello']), await deriveKey(words, salt, 2), { ...plain, iterations: 2, name });
+    await expect(openFile(slow, words, name)).rejects.toBeInstanceOf(WrongPassword);
+  });
+
+  it('open from the shared vectors, also as an ordinary backup', async () => {
+    const { words, name, file, plain } = vectors.folder;
+    expect(await parseWords(words)).toBe(words);
+    const blob = new Blob([unb64(file)]);
+    expect(await (await openFile(blob, words, name)).text()).toBe(plain);
+    expect(await (await decryptBackup(blob, words)).text()).toBe(plain);
   });
 });
 

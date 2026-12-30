@@ -66,4 +66,42 @@ class CryptoTest {
         assertThrows(Crypto.WrongPassword::class.java) { decrypt(sealed + sealed.copyOfRange(sealed.size - 25, sealed.size), "pw") }
         assertThrows(Crypto.WrongPassword::class.java) { decrypt(sealed, "other") }
     }
+
+    private val words = "abandon ".repeat(23) + "art"
+    private val name = "files/a.sheafenc"
+
+    private fun sealFile(name: String?, iterations: Int = 1) = ByteArrayOutputStream().also { out ->
+        Crypto.EncryptingOutputStream(out, words, iterations, name = name).use { it.write("hello".toByteArray()) }
+    }.toByteArray()
+
+    private fun openFile(file: ByteArray, words: String, name: String) =
+        String(Crypto.DecryptingInputStream(ByteArrayInputStream(file), words, name).readBytes())
+
+    @Test fun folderFilesOpenOnlyWithTheirWordsAndName() {
+        val file = sealFile(name)
+        assertEquals("hello", openFile(file, words, name))
+        assertThrows(Crypto.WrongPassword::class.java) { openFile(file, words, "files/b.sheafenc") }
+        assertThrows(Crypto.WrongPassword::class.java) { openFile(file, "zoo ".repeat(23) + "vote", name) }
+    }
+
+    @Test fun halfCopiedFolderFilesAreRefused() {
+        val file = sealFile(name)
+        for (size in listOf(0, 5, 10, 60, file.size - 1)) {
+            assertThrows(Crypto.WrongPassword::class.java) { openFile(file.copyOf(size), words, name) }
+        }
+    }
+
+    @Test fun folderFilesWithoutANameOrWithSlowStretchingAreRefused() {
+        assertThrows(Crypto.WrongPassword::class.java) { openFile(sealFile(null), words, name) }
+        assertThrows(Crypto.WrongPassword::class.java) { openFile(sealFile(name, iterations = 2), words, name) }
+    }
+
+    @Test fun opensTheWebsFolderFile() {
+        val folder = vectors.getJSONObject("folder")
+        val words = folder.getString("words")
+        assertEquals(words, Words.parse(words))
+        val file = Crypto.unb64(folder.getString("file"))
+        assertEquals(folder.getString("plain"), openFile(file, words, folder.getString("name")))
+        assertEquals(folder.getString("plain"), String(decrypt(file, words)))
+    }
 }

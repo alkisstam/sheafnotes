@@ -26,7 +26,7 @@
 Commands:
 
 - Web tests: `npm test`. Types: `npx tsc --noEmit`.
-- Android tests: `cd android && JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew testDebugUnitTest`
+- Android tests: `cd android && ANDROID_HOME=$HOME/Android/Sdk JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew testDebugUnitTest`
 
 ## Review Focus
 
@@ -119,11 +119,11 @@ Write each result, with date and versions, into the spec. Delete `~/.cache/sheaf
   - `EncryptingOutputStream(out, password, iterations, chunk, name: String? = null)`
   - `DecryptingInputStream(input, password, name: String? = null)`, which throws `WrongPassword` if a name is given and differs
 
-- [ ] **Step 1: Get the word list**
+- [x] **Step 1: Get the word list**
 
 Ask the user, then download `bip-0039/english.txt` from `github.com/bitcoin/bips` (about 13 KB) to `shared/words.txt`. The tests below check it.
 
-- [ ] **Step 2: Write the failing word tests**, the same cases in `tests/words.test.ts` and `WordsTest.kt`
+- [x] **Step 2: Write the failing word tests**, the same cases in `tests/words.test.ts` and `WordsTest.kt`
 
 ```ts
 const zeros = 'abandon '.repeat(23) + 'art';
@@ -141,13 +141,13 @@ const made = await newWords();
 expect(await parseWords(made)).toBe(made);
 ```
 
-- [ ] **Step 3: Run both suites.** Expected: FAIL, modules missing.
+- [x] **Step 3: Run both suites.** Expected: FAIL, modules missing.
 
-- [ ] **Step 4: Implement the words on both platforms**
+- [x] **Step 4: Implement the words on both platforms**
 
 Each word is 11 bits of `entropy || first byte of SHA-256(entropy)`, most significant bit first. `parseWords` lower-cases the text and takes every run of `a-z` as a word. The web imports the list with `?raw`; Android reads it with the class loader, which also works in JVM tests.
 
-- [ ] **Step 5: Write the failing file tests** on both platforms
+- [x] **Step 5: Write the failing file tests** on both platforms
 
 ```ts
 const f = await sealFile(new Blob(['hello']), words, 'files/a.sheafenc');
@@ -162,11 +162,11 @@ expect((await readBackupHeader(again)).header.salt).not.toBe((await readBackupHe
 
 Add a `folder` entry to `crypto-vectors.json` with `words`, `name` and `file` (base64), made by the web code. Both suites open it. The existing backup vectors must still open.
 
-- [ ] **Step 6: Implement** `sealFile` and `openFile` with `encryptBlob`, `decryptBlob` and `deriveKey`, and the Kotlin `name` parameter. One comment says why `iterations` is 1: the words are 256 random bits, so stretching adds nothing.
+- [x] **Step 6: Implement** `sealFile` and `openFile` with `encryptBlob`, `decryptBlob` and `deriveKey`, and the Kotlin `name` parameter. One comment says why `iterations` is 1: the words are 256 random bits, so stretching adds nothing.
 
-- [ ] **Step 7: Run both suites.** Expected: PASS.
+- [x] **Step 7: Run both suites.** Expected: PASS.
 
-- [ ] **Step 8: Commit** `Add sync words and named encrypted files`
+- [x] **Step 8: Commit** `Add sync words and named encrypted files`
 
 ---
 

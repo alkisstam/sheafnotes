@@ -8,6 +8,8 @@ plugins {
 android {
     // WorkManager reads its own resources, so tests that schedule sync need them.
     testOptions.unitTests.isIncludeAndroidResources = true
+    // The word list, one copy for the web and Android.
+    sourceSets["main"].resources.srcDir("../../shared")
     namespace = "io.cleannotes.app"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }

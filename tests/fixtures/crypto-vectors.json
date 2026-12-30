@@ -43,5 +43,11 @@
   "backup": {
     "file": "U0hFQUZFTkMBAAAAhHsia2RmIjoiUEJLREYyLVNIQTI1NiIsIml0ZXJhdGlvbnMiOjEwMDAsInNhbHQiOiI4OWJjTGl5U0JJYXYxL2Vlcktyanh3PT0iLCJjaXBoZXIiOiJBRVMtMjU2LUdDTSIsImNodW5rIjoxNiwibm9uY2UiOiJQR0ZWR25HSGQxZz0ifQAAACAhJVcvV4BmL7HDDqR9IajG0FJCUFswRdgx9oDaHH8lhAAAACCQtdYX8zebIJlD/z8nIqudEtE8nziVsEpKGY9E1zGCuQAAACA9cf4JIVzdqtu6JdigdRh5sT2Qg+JuGPH9uL8XmbbexAAAACDii0UxxoDFe6eDYTQ/lqlDDuYq0NnRDfjitmifxyU3NQAAACDgBg1k0KD9rA3NrCjqB5zGRAVkhdvQnKshaQl2OfG5TQAAACDJTvhWCkQPhsvIkrixRQlkgqFn3HIMVY3JcWSVGL8uzgAAABd+6qbEcJdcMgZdH66EC1bMJfhb2rTTuQ==",
     "plain": "{\"format\":\"clean-notes-backup\",\"version\":3,\"notes\":[],\"notebooks\":[],\"files\":[],\"blobs\":[],\"images\":[]}"
+  },
+  "folder": {
+    "words": "abandon dog alcohol doctor loan bring abuse anxiety flash addict bright valve ancient embark glad bench radar ship cram payment mix inner sentence avocado",
+    "name": "files/img-1.sheafenc",
+    "file": "U0hFQUZFTkMBAAAApHsia2RmIjoiUEJLREYyLVNIQTI1NiIsIml0ZXJhdGlvbnMiOjEsInNhbHQiOiJXSk9NWEh2QWc0V1lRVlJxMmVXQVZRPT0iLCJjaXBoZXIiOiJBRVMtMjU2LUdDTSIsImNodW5rIjoxMDQ4NTc2LCJub25jZSI6ImpNakJUdCs0Ym5vPSIsIm5hbWUiOiJmaWxlcy9pbWctMS5zaGVhZmVuYyJ9AAAAMDSln5aaZF1ued4dCbLdlx3Fqxc2OQSW4JuOV3zLMcP2EjryT/xlVBnGjo9xreQVpA==",
+    "plain": "Καλημέρα from the folder"
   }
 }
