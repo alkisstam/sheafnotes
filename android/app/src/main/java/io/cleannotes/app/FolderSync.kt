@@ -250,7 +250,8 @@ class FolderSync(context: Context, private val db: AppDb, private val sync: Sync
 
         val notesFiles = root.filter { !it.directory && NOTES.matches(it.name) }
         for (e in notesFiles) {
-            if (seen.optString(e.name) == mark(e)) continue
+            // Some storage gives no time, which reads as 0. The size alone does not show every edit.
+            if (e.modified > 0 && seen.optString(e.name) == mark(e)) continue
             val file = readNotes(folder, words, e.name)
             if (file == null) {
                 // Its own file is simply written again.
@@ -301,11 +302,15 @@ class FolderSync(context: Context, private val db: AppDb, private val sync: Sync
         }
         save("hash", now)
 
-        if (readAll) {
-            val old = System.currentTimeMillis() - KEEP_UNUSED
-            // Some storage gives no time, which reads as 0 and says nothing about age.
-            attachments.filter { it.name.removeSuffix(".sheafenc") !in used && it.modified in 1 until old }.forEach { folder.remove("files/${it.name}") }
+        // Counted from when this device first saw it unused: a file's own time says nothing about notes that are still arriving.
+        val since = JSONObject(prefs.getString("unused", null) ?: "{}")
+        val unused = JSONObject()
+        val time = System.currentTimeMillis()
+        for (id in stored - used) {
+            val first = since.optLong(id, time)
+            if (readAll && first < time - KEEP_UNUSED) folder.remove("files/$id.sheafenc") else unused.put(id, first)
         }
+        save("unused", unused.toString())
         return unread
     }
 }

@@ -124,11 +124,11 @@ A 4-byte big-endian length, a JSON record `{ table, data }`, then the raw bytes.
 It runs when server sync does: about a minute after a change, on returning to the app, on **Sync now**, and every 15 minutes in the background on Android. In folder mode Android's worker does not wait for a network.
 
 1. Check access to the folder, then list it. Stop if it is empty and this device has synced there before.
-2. Read every notes file whose size or modified time differs from this device's last successful read or write. That includes its own file: if someone copies the app's data to a second computer, both have the same device id and must still see each other's changes. Validate it like a backup, then merge it with the existing merge. Remember its size and time only after the merge succeeds.
+2. Read every notes file whose size or modified time differs from this device's last successful read or write. On Android, a file whose time the storage does not report is always read. That includes its own file: if someone copies the app's data to a second computer, both have the same device id and must still see each other's changes. Validate it like a backup, then merge it with the existing merge. Remember its size and time only after the merge succeeds.
 3. Fetch attachments that a local note uses, this device lacks and the folder has.
 4. Write attachments that a local note uses and the folder lacks.
 5. Build this device's notes file. Write it if its content differs from the last one written, compared by a stored SHA-256 that leaves out `exportedAt`, or if the file is missing from the folder.
-6. Delete an attachment file only if no local note uses it, it is over 7 days old, and every notes file in the folder was read without error. On Android, a file whose time the storage does not report is kept.
+6. Delete an attachment file only if no local note uses it, this device first saw it unused over 7 days ago, and every notes file in the folder was read without error. The file's own time doesn't count: after a device was offline for long, an old image can arrive before the note that uses it.
 
 Properties to keep:
 
@@ -143,7 +143,7 @@ On Android, files are written to a temporary name, the old file is deleted, and 
 
 ## Device state
 
-Stored where the server token is stored now (`meta` on the web, the `sync` preferences on Android): folder access, words, device id, last seen size and time per file, last written hash, last sync time.
+Stored where the server token is stored now (`meta` on the web, the `sync` preferences on Android): folder access, words, device id, last seen size and time per file, when each unused attachment was first seen, last written hash, last sync time.
 
 The words are stored readable, like the server token, so **Add a device** can show them. The notes beside them are readable too. Android app backup is already off.
 

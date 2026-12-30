@@ -166,17 +166,19 @@ async function localAttachment(id: string): Promise<{ record: Attachment; bytes:
 
 type Seen = Record<string, { size: number; modified: number }>;
 
-/** Goes up when the folder is changed or turned off, so a run that is still going does not save what it saw. */
-let session = 0;
+/** Saves only while the folder this run started with is still in use. */
+const saveRun = (session: string | undefined, values: Record<string, unknown>) =>
+  db.transaction('rw', db.meta, async () => {
+    if ((await getMeta('folderSession')) !== session) return;
+    for (const [key, value] of Object.entries(values)) await setMeta(key, value);
+  });
 
 const digest = async (text: string) => b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))));
 
 /** Merges what other devices wrote, then writes what this one has that the folder lacks. */
-export async function folderPass(folder: SyncFolder, words: string): Promise<{ changed: boolean; unread: number }> {
-  const run = session;
-  const save = async (key: string, value: unknown) => {
-    if (run === session) await setMeta(key, value);
-  };
+export async function folderPass(folder: SyncFolder, words: string, session?: string): Promise<{ changed: boolean; unread: number }> {
+  const run = session ?? (await getMeta<string>('folderSession'));
+  const save = (key: string, value: unknown) => saveRun(run, { [key]: value });
   const own = `notes-${await getMeta<string>('folderDevice')}.sheafenc`;
   const seen = (await getMeta<Seen>('folderSeen')) ?? {};
   let hash = await getMeta<string>('folderHash');
@@ -252,12 +254,16 @@ export async function folderPass(folder: SyncFolder, words: string): Promise<{ c
   }
   await save('folderHash', now);
 
-  if (readAll) {
-    for (const e of attachments) {
-      const id = ATTACHMENT.exec(e.name)![1];
-      if (!used.has(id) && e.modified < Date.now() - KEEP_UNUSED) await folder.remove(`files/${e.name}`);
-    }
+  // Counted from when this device first saw it unused: a file's own time says nothing about notes that are still arriving.
+  const since = (await getMeta<Record<string, number>>('folderUnused')) ?? {};
+  const unused: Record<string, number> = {};
+  for (const id of stored) {
+    if (used.has(id)) continue;
+    const first = since[id] ?? Date.now();
+    if (readAll && first < Date.now() - KEEP_UNUSED) await folder.remove(`files/${id}.sheafenc`);
+    else unused[id] = first;
   }
+  await save('folderUnused', unused);
   return { changed, unread };
 }
 
@@ -266,7 +272,7 @@ const withoutTime = (text: string) => text.replace(/"exportedAt":\d+,/, '');
 
 // ---- Turning it on and off ----
 
-const RUN_STATE = ['folderSeen', 'folderHash', 'folderUnread'];
+const RUN_STATE = ['folderSeen', 'folderHash', 'folderUnread', 'folderUnused'];
 
 /** Whether a folder is new to sync or already in use. Throws SyncError if it can't be used. */
 export async function usableFolder(folder: SyncFolder): Promise<'empty' | 'synced'> {
@@ -279,8 +285,8 @@ export async function usableFolder(folder: SyncFolder): Promise<'empty' | 'synce
 async function use(handle: FileSystemDirectoryHandle, words: string) {
   const folder = browserFolder(handle);
   if ((await usableFolder(folder)) === 'synced' && !(await wordsFit(folder, words))) throw new SyncError(NO_MATCH);
-  session++;
   await db.transaction('rw', db.meta, async () => {
+    await setMeta('folderSession', uid());
     await setMeta('folderHandle', handle);
     await setMeta('folderWords', words);
     for (const key of RUN_STATE) await setMeta(key, undefined);
@@ -300,22 +306,17 @@ export async function changeFolder(handle: FileSystemDirectoryHandle) {
 
 /** The device id stays, so turning sync on again reuses the same notes file. */
 export async function turnOffFolder() {
-  session++;
-  await Promise.all(['folderHandle', 'folderWords', 'syncedAt', ...RUN_STATE].map((key) => setMeta(key, undefined)));
+  await db.meta.bulkDelete(['folderSession', 'folderHandle', 'folderWords', 'syncedAt', ...RUN_STATE]);
 }
 
 /** Runs a pass if folder sync is on. Says whether it changed anything here. */
 export async function folderSync(onResume: () => void): Promise<boolean> {
-  const stored = await getMeta<FileSystemDirectoryHandle>('folderHandle');
-  const words = await getMeta<string>('folderWords');
+  const [stored, words, session] = await db.transaction('r', db.meta, () =>
+    Promise.all([getMeta<FileSystemDirectoryHandle>('folderHandle'), getMeta<string>('folderWords'), getMeta<string>('folderSession')]));
   if (!stored || !words) return false;
   const handle = await allowedHandle(stored, 'Sync is paused until you allow access to the folder again.', onResume);
   if (!handle) return false;
-  const run = session;
-  const { changed, unread } = await folderPass(browserFolder(handle), words);
-  if (run === session) {
-    await setMeta('folderUnread', unread);
-    await setMeta('syncedAt', Date.now());
-  }
+  const { changed, unread } = await folderPass(browserFolder(handle), words, session);
+  await saveRun(session, { folderUnread: unread, syncedAt: Date.now() });
   return changed;
 }

@@ -20,6 +20,10 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkQuery
 import androidx.work.impl.WorkManagerImpl
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -49,6 +53,7 @@ class TestDocuments : DocumentsProvider() {
     companion object {
         lateinit var base: File
         var denied = false
+        var onList: () -> Unit = {}
     }
 
     private val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_MIME_TYPE)
@@ -69,7 +74,7 @@ class TestDocuments : DocumentsProvider() {
     override fun onCreate() = true
     override fun queryRoots(projection: Array<out String>?) = MatrixCursor(emptyArray())
     override fun queryDocument(documentId: String, projection: Array<out String>?) = rows(listOf(at(documentId)))
-    override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?) = rows(at(parentDocumentId).listFiles()!!.toList())
+    override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?) = rows(at(parentDocumentId).listFiles()!!.toList()).also { onList() }
     override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor =
         ParcelFileDescriptor.open(at(documentId), ParcelFileDescriptor.parseMode(mode))
     override fun isChildDocument(parentDocumentId: String, documentId: String) = documentId.startsWith("$parentDocumentId/")
@@ -118,6 +123,7 @@ class TreeFolderTest {
     @Before fun start() {
         TestDocuments.base = tmp.root
         TestDocuments.denied = false
+        TestDocuments.onList = {}
         tmp.newFolder("one")
         tmp.newFolder("two")
         Robolectric.buildContentProvider(Documents::class.java).create(ProviderInfo().apply {
@@ -223,6 +229,24 @@ class TreeFolderTest {
         sync.run()
         assertEquals("the same device file", listOf(own), file("two").list()!!.toList())
         assertTrue("on after a restart too", Sync(context, db).paired.value)
+    }
+
+    @Test fun leavingDuringTheCheckTurnsNothingOn() = runBlocking {
+        val setup = launch(start = CoroutineStart.LAZY) { sync.useFolder(tree("one"), words) }
+        TestDocuments.onList = { setup.cancel() }
+        setup.join()
+        assertTrue(setup.isCancelled)
+        assertEquals(emptyMap<String, Any>(), prefs.all)
+        assertEquals(listOf(false, null, emptyList<Uri>()), listOf(sync.paired.value, sync.folder.value, held()))
+    }
+
+    @Test fun leavingOnceTheFolderIsSavedLeavesSyncFullyOn() = runBlocking {
+        val setup = launch(start = CoroutineStart.LAZY) { sync.useFolder(tree("one"), words) }
+        launch(Dispatchers.Unconfined) { sync.folder.first { it != null }; setup.cancel() }
+        setup.join()
+        assertTrue(setup.isCancelled)
+        assertTrue(sync.paired.value)
+        assertEquals(setOf(NetworkType.NOT_REQUIRED), networks())
     }
 
     @Test fun refusesFoldersItCannotUse() {

@@ -79,6 +79,12 @@ class FolderSyncTest {
         val blobs = File(filesDir, "blobs")
         suspend fun pass() = folderSync.pass(folder, words)
         suspend fun add(vararg notes: JSONObject) = notes.forEach { dao.put(noteRow(it)) }
+        /** As if the unused files it knows of were first seen this many days ago. */
+        fun unusedFor(days: Int) {
+            val unused = JSONObject(prefs.getString("unused", null) ?: "{}")
+            unused.keys().asSequence().toList().forEach { unused.put(it, System.currentTimeMillis() - days * DAY) }
+            prefs.edit { putString("unused", unused.toString()) }
+        }
         suspend fun titles() = dao.allNotes().map { it.title }.sorted()
         suspend fun attach(table: String, id: String, bytes: String, time: Long = System.currentTimeMillis()) {
             File(blobs, id).writeText(bytes)
@@ -275,20 +281,22 @@ class FolderSyncTest {
         a.pass(); b.pass()
         assertEquals("%PDF", File(b.blobs, "p1").readText())
         for (d in listOf(a, b)) {
-            file("files/p1.sheafenc").setLastModified(System.currentTimeMillis() - 8 * DAY)
+            d.unusedFor(8)
             d.pass()
             assertTrue(file("files/p1.sheafenc").exists())
         }
     }
 
-    @Test fun cleansUpOnlyOldUnusedFilesAndOnlyWhenEveryNotesFileWasRead() = runBlocking {
+    @Test fun cleansUpFilesOnlyAfter7DaysUnusedAndOnlyWhenEveryNotesFileWasRead() = runBlocking {
         val a = device("a")
         a.pass()
-        val now = System.currentTimeMillis()
-        for ((name, time) in listOf("young" to now - 6 * DAY, "old" to now - 8 * DAY, "old (1)" to now - 8 * DAY, "unknown-time" to 0L)) {
-            put("files/$name.sheafenc", byteArrayOf(1))
-            file("files/$name.sheafenc").setLastModified(time)
-        }
+        for (name in listOf("old", "old (1)")) put("files/$name.sheafenc", byteArrayOf(1))
+        file("files/old.sheafenc").setLastModified(System.currentTimeMillis() - 30 * DAY)
+        a.pass()
+        a.unusedFor(6)
+        a.pass()
+        assertTrue(file("files/old.sheafenc").exists())
+        a.unusedFor(8)
         put("notes-c.sheafenc", byteArrayOf(1))
         a.pass()
         assertTrue(file("files/old.sheafenc").exists())
@@ -298,7 +306,36 @@ class FolderSyncTest {
         assertTrue(file("files/old.sheafenc").exists())
         file("notes-c.sheafenc.drivecraft").delete()
         a.pass()
-        assertEquals(setOf("young.sheafenc", "old (1).sheafenc", "unknown-time.sheafenc"), file("files").list()!!.toSet())
+        assertEquals(setOf("old (1).sheafenc"), file("files").list()!!.toSet())
+    }
+
+    @Test fun startsThe7DaysAgainWhenAFileWasUsedInBetween() = runBlocking {
+        val a = device("a")
+        put("files/img1.sheafenc", byteArrayOf(1))
+        a.pass()
+        a.unusedFor(8)
+        a.add(note("n", time = 1000, blocks = arrayOf(image("img1"))))
+        a.pass()
+        a.add(note("n", time = 2000))
+        a.pass()
+        assertTrue(file("files/img1.sheafenc").exists())
+    }
+
+    @Test fun readsSameSizeFilesEveryTimeWhenTheStorageGivesNoTimes() = runBlocking {
+        val (a, b) = device("a") to device("b")
+        b.add(note("n", "first", 1000))
+        b.pass()
+        file("notes-b.sheafenc").setLastModified(0)
+        a.pass()
+        val size = file("notes-b.sheafenc").length()
+        b.add(note("n", "later", 2000))
+        do {
+            b.prefs.edit { remove("hash") }
+            b.pass()
+        } while (file("notes-b.sheafenc").length() != size)
+        file("notes-b.sheafenc").setLastModified(0)
+        a.pass()
+        assertEquals(listOf("later"), a.titles())
     }
 
     @Test fun repairsAWrongCleanUp() = runBlocking {

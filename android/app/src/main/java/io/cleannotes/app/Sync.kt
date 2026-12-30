@@ -10,6 +10,7 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -91,8 +92,6 @@ class Sync(private val context: Context, private val db: AppDb) {
     suspend fun useFolder(tree: Uri, words: String) {
         if (prefs.contains("token")) throw SyncError("Turn off server sync first.")
         choose(tree, words)
-        paired.value = true
-        SyncWorker.schedule(context)
     }
 
     /** Moves to another folder, or finds the same one again, with the same words and device id. */
@@ -127,15 +126,19 @@ class Sync(private val context: Context, private val db: AppDb) {
             val chosen = TreeFolder(context, tree)
             val found = usable(chosen)
             if (found.synced && !folderSync.wordsFit(chosen, words)) throw SyncError("These words don't match this folder, or its files are still arriving.")
+            // Leaving the screen stops it here. From here on nothing suspends, so sync is never left half on.
+            ensureActive()
             context.contentResolver.takePersistableUriPermission(tree, FOLDER_ACCESS)
             prefs.getString("tree", null)?.toUri()?.let { if (it != tree) release(it) }
             prefs.edit {
                 putString("tree", tree.toString()); putString("folder", found.name); putString("words", words)
-                remove("seen"); remove("hash"); remove("unread")
+                remove("seen"); remove("hash"); remove("unread"); remove("unused")
                 if (!prefs.contains("device")) putString("device", UUID.randomUUID().toString())
             }
             folder.value = found.name
             unread.value = 0
+            paired.value = true
+            SyncWorker.schedule(context)
         }
     }
 

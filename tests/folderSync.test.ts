@@ -119,6 +119,12 @@ const passes = async (...names: string[]) => {
   for (const n of names) await pass(n);
 };
 const add = (name: string, ...notes: Note[]) => asDevice(name, () => db.notes.bulkAdd(notes));
+/** Sets the clock this many days ahead of the real one. */
+const later = (days: number) => {
+  vi.restoreAllMocks();
+  const now = Date.now();
+  vi.spyOn(Date, 'now').mockReturnValue(now + days * DAY);
+};
 const titles = (name: string) => asDevice(name, async () => (await db.notes.toArray()).map((n) => n.title).sort());
 
 const imageNote = (id: string, title = 'With image') =>
@@ -326,21 +332,23 @@ describe('a sync run', () => {
     });
     await passes('a', 'b');
     expect(await asDevice('b', () => db.blobs.count())).toBe(1);
+    later(8);
     for (const name of ['a', 'b']) {
-      file('files/p1.sheafenc')!.modified = Date.now() - 8 * DAY;
       await pass(name);
       expect(file('files/p1.sheafenc')).toBeDefined();
     }
   });
 
-  it('cleans up only unused files over 7 days old, and only when every notes file was read', async () => {
+  it('cleans up files only after 7 days unused, and only when every notes file was read', async () => {
     await pass('a');
-    await put('files/young.sheafenc', 'x');
     await put('files/old.sheafenc', 'x');
     await put('files/old (1).sheafenc', 'x');
-    file('files/young.sheafenc')!.modified = Date.now() - 6 * DAY;
-    file('files/old.sheafenc')!.modified = Date.now() - 8 * DAY;
-    file('files/old (1).sheafenc')!.modified = Date.now() - 8 * DAY;
+    file('files/old.sheafenc')!.modified = Date.now() - 30 * DAY;
+    await pass('a');
+    later(6);
+    await pass('a');
+    expect(file('files/old.sheafenc')).toBeDefined();
+    later(8);
     await put('notes-c.sheafenc', 'half');
     await pass('a');
     expect(file('files/old.sheafenc')).toBeDefined();
@@ -351,8 +359,21 @@ describe('a sync run', () => {
     await folder.remove('notes-c.sheafenc.drivecraft');
     await pass('a');
     expect(file('files/old.sheafenc')).toBeUndefined();
-    expect(file('files/young.sheafenc')).toBeDefined();
     expect(file('files/old (1).sheafenc')).toBeDefined();
+  });
+
+  it('starts the 7 days again when a file was used in between', async () => {
+    await pass('a');
+    await put('files/img1.sheafenc', 'x');
+    await pass('a');
+    later(4);
+    const note = imageNote('img1');
+    await add('a', note);
+    await pass('a');
+    await asDevice('a', () => deleteForever([note.id]));
+    later(8);
+    await pass('a');
+    expect(file('files/img1.sheafenc')).toBeDefined();
   });
 
   it('repairs a wrong clean-up', async () => {
@@ -493,6 +514,25 @@ describe('turning it on, moving and off', () => {
       expect(await getMeta('folderHash')).toBeUndefined();
       await folderPass(browserFolder(handle(next)), words);
       expect(file('notes-a.sheafenc', next)).toBeDefined();
+    });
+  });
+
+  it('drops a run that began with the old folder while it was being changed', async () => {
+    await asDevice('a', async () => {
+      await turnOnFolder(handle(dir), words);
+      await folderPass(folder, words);
+      const next = new FakeDir('next');
+      const get = db.meta.get.bind(db.meta);
+      vi.spyOn(db.meta, 'get').mockImplementation(((key: string) =>
+        key === 'folderHandle' ? Promise.resolve({ key, value: dir }) : get(key)) as never);
+      vi.spyOn(dir, 'queryPermission').mockImplementation(async () => {
+        await changeFolder(handle(next));
+        return 'granted';
+      });
+      await folderSync(() => {});
+      expect(await getMeta('folderSeen')).toBeUndefined();
+      expect(await getMeta('folderHash')).toBeUndefined();
+      expect(await getMeta('syncedAt')).toBeUndefined();
     });
   });
 
