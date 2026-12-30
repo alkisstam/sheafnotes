@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.0 — 2026-12-30
 
 ### Added
 - Sync through a folder, without a server or an account. Settings → Sync → **Use a folder** takes a folder that Syncthing, Google Drive or another app copies between your devices. Everything in it is encrypted, and 24 words or a QR code add another device. Works in the Linux app and in desktop Chrome and Edge.
