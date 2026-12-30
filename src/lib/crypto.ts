@@ -140,7 +140,7 @@ export const newBackupHeader = (salt: Uint8Array, iterations = ITERATIONS): Back
   nonce: b64(random(8)),
 });
 
-const u32 = (n: number) => {
+export const u32 = (n: number) => {
   const b = new Uint8Array(4);
   new DataView(b.buffer).setUint32(0, n);
   return b;

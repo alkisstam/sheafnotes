@@ -1,8 +1,10 @@
 import { flushEditor } from './actions';
-import { mergeSnapshot, pullFromFile, pushToFile } from './backup';
+import { pullFromFile, pushToFile } from './backup';
+import { folderSync } from './folderSync';
 import { noteFileIds } from './lock';
 import { db, getMeta, setMeta, writeListeners } from './db';
 import { store } from './store';
+import { MAX_UPLOAD, mergeQuietly, merging, SyncError, warnTooBig } from './syncShared';
 import type { Note, NoteImage, Notebook, PdfBlob, PdfFile, Tombstone } from './types';
 
 interface SyncRecord {
@@ -11,12 +13,6 @@ interface SyncRecord {
   time: number;
   data: unknown;
 }
-
-class SyncError extends Error {}
-
-// Matches client_max_body_size in server/nginx-location.conf.
-const MAX_UPLOAD = 200 * 1024 * 1024;
-const warnedTooBig = new Set<string>();
 
 /** Same server as the app, at ./api. Off until a token is saved. */
 async function api(path: string, init: RequestInit = {}) {
@@ -68,12 +64,7 @@ async function serverSync(): Promise<boolean> {
     if (i.blob.size > MAX_UPLOAD) tooBig.add(i.id);
     else await uploadBlob(i.id, i.blob);
   }
-  // Skipped, so one file the server refuses does not stop every sync.
-  const unwarned = [...tooBig].filter((id) => !warnedTooBig.has(id));
-  unwarned.forEach((id) => warnedTooBig.add(id));
-  if (unwarned.length) {
-    store.getState().showToast({ message: 'A PDF or image is over 200 MB, too large to sync. It stays on this device.' });
-  }
+  warnTooBig(tooBig);
   const records: SyncRecord[] = [
     ...notes.map((n) => ({ table: 'notes' as const, id: n.id, time: n.updatedAt, data: n })),
     ...notebooks.map((nb) => ({ table: 'notebooks' as const, id: nb.id, time: nb.updatedAt ?? nb.createdAt, data: nb })),
@@ -106,9 +97,7 @@ async function serverSync(): Promise<boolean> {
   const newFiles: PdfFile[] = gotFiles.flatMap(({ f, blob }) => (blob ? [f] : []));
   const blobs: PdfBlob[] = gotFiles.flatMap(({ f, blob }) => (blob ? [{ id: f.id, blob }] : []));
   const newImages: NoteImage[] = gotImages.flatMap(({ meta, blob }) => (blob ? [{ ...meta, blob }] : []));
-  // These writes came from the server, so they must not schedule another sync and backup rewrite.
-  const wasDirty = dirty;
-  const r = await mergeSnapshot({
+  const r = await mergeQuietly({
     notes: rows<Note>('notes'),
     notebooks: rows<Notebook>('notebooks'),
     tombstones: rows<Tombstone>('tombstones'),
@@ -116,11 +105,6 @@ async function serverSync(): Promise<boolean> {
     blobs,
     images: newImages,
   });
-  dirty = wasDirty;
-  if (!dirty) {
-    clearTimeout(timer);
-    timer = undefined;
-  }
   await setMeta('serverSeq', seq);
   // A restore or file merge during this sync may have moved the marker back; keep that.
   if (((await getMeta<number>('lastPushAt')) ?? 0) >= pushFrom) await setMeta('lastPushAt', startedAt);
@@ -129,6 +113,7 @@ async function serverSync(): Promise<boolean> {
 }
 
 export async function enableServerSync(token: string) {
+  if (await getMeta('folderHandle')) throw new SyncError('Turn off folder sync first.');
   await setMeta('syncToken', token.trim());
   await Promise.all([setMeta('serverSeq', 0), setMeta('lastPushAt', 0)]);
   await syncNow();
@@ -144,12 +129,13 @@ let running: Promise<void> | null = null;
 let again = false;
 
 writeListeners.add(() => {
+  if (merging) return;
   dirty = true;
   // Counted from the first change, so steady typing cannot put the backup off forever.
   timer ??= setTimeout(() => void syncNow(), DELAY);
 });
 
-/** Pulls from the backup file and the sync server, then writes the file back if anything changed. `force` writes regardless. */
+/** Pulls from the backup file and the sync folder or server, then writes the file back if anything changed. `force` writes regardless. */
 export function syncNow(force = false): Promise<void> {
   if (force) dirty = true;
   if (running) {
@@ -164,7 +150,7 @@ export function syncNow(force = false): Promise<void> {
       dirty = false;
       clearTimeout(timer);
       timer = undefined;
-      if (await step('Sync', serverSync)) changed = true;
+      if (await step('Sync', async () => ((await getMeta('folderHandle')) ? folderSync(() => void syncNow()) : serverSync()))) changed = true;
       if (changed) await step('Auto-backup', () => pushToFile(() => void syncNow(true)).then(() => false));
     } finally {
       running = null;

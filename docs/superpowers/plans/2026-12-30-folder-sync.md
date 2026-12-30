@@ -212,9 +212,9 @@ export function folderSync(onResume: () => void): Promise<boolean>; // false whe
 
 `meta` keys: `folderHandle`, `folderWords`, `folderDevice`, `folderSeen` (`Record<string, { size: number; modified: number }>`), `folderHash`, `folderUnread`, and the existing `syncedAt`. `turnOffFolder` clears all of them except `folderDevice`.
 
-- [ ] **Step 1: Move the shared parts.** Move `SyncError`, `MAX_UPLOAD` and the too-large toast to `syncShared.ts`, pull `parseBackup` out of `importBackup`, and turn the permission part of `backupHandle` into `allowedHandle`. Behaviour stays the same. Run `npm test`. Expected: PASS.
+- [x] **Step 1: Move the shared parts.** Move `SyncError`, `MAX_UPLOAD` and the too-large toast to `syncShared.ts`, pull `parseBackup` out of `importBackup`, and turn the permission part of `backupHandle` into `allowedHandle`. Behaviour stays the same. Run `npm test`. Expected: PASS.
 
-- [ ] **Step 2: Write the failing tests** in `tests/folderSync.test.ts`
+- [x] **Step 2: Write the failing tests** in `tests/folderSync.test.ts`
 
 Use `memoryFolder()`, a `SyncFolder` over a `Map` with a settable modified time and a write counter. Fake a second device as `sync.test.ts` does, by clearing all tables; add `asDevice(name, fn)`, which saves and restores all tables around `fn` so two devices can take turns.
 
@@ -241,9 +241,9 @@ Use `memoryFolder()`, a `SyncFolder` over a `Map` with a settable modified time 
 | `keeps names and text out of the folder` | no file contains the note title or the image name |
 | `leaves out files over 200 MB` | a fake blob over `MAX_UPLOAD` is not written and `warnTooBig` is called |
 
-- [ ] **Step 3: Run** `npx vitest run tests/folderSync.test.ts`. Expected: FAIL.
+- [x] **Step 3: Run** `npx vitest run tests/folderSync.test.ts`. Expected: FAIL.
 
-- [ ] **Step 4: Implement `folderSync.ts`,** following "One sync run" in the spec in order
+- [x] **Step 4: Implement `folderSync.ts`,** following "One sync run" in the spec in order
 
 Decisions the tests don't settle:
 
@@ -259,9 +259,9 @@ Decisions the tests don't settle:
 - Messages: "The sync folder can't be opened. Choose it again." when the folder is missing, and "Sync is paused until you allow access to the folder again." for `allowedHandle`.
 - In `syncNow`, the sync step runs `folderSync(…)` when `folderHandle` is set, otherwise `serverSync()`.
 
-- [ ] **Step 5: Run** `npm test && npx tsc --noEmit`. Expected: PASS, including the old sync and backup tests.
+- [x] **Step 5: Run** `npm test && npx tsc --noEmit`. Expected: PASS, including the old sync and backup tests.
 
-- [ ] **Step 6: Commit** `Sync through an encrypted folder on the web`
+- [x] **Step 6: Commit** `Sync through an encrypted folder on the web`
 
 ---
 

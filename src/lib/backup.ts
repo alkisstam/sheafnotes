@@ -161,7 +161,7 @@ export async function mergeSnapshot(data: Snapshot): Promise<MergeResult> {
   return r;
 }
 
-interface BackupFile {
+export interface BackupFile {
   format: string;
   notes: Note[];
   notebooks: Notebook[];
@@ -170,6 +170,22 @@ interface BackupFile {
   blobs: { id: string; data: string }[];
   /** Absent from backups made before images existed. */
   images?: (Omit<NoteImage, 'blob'> & { type: string; data: string })[];
+}
+
+/** The contents of a backup's JSON. Throws if it is something else. */
+export function parseBackup(text: string): BackupFile {
+  let data: BackupFile;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('That file is not valid JSON.');
+  }
+  const validNote = (n: Note) =>
+    typeof n?.id === 'string' && n.content?.type === 'doc' && Array.isArray(n.tags) && typeof n.updatedAt === 'number';
+  if (data?.format !== FORMAT || !Array.isArray(data.notes) || !data.notes.every(validNote)) {
+    throw new Error('That file is not a Sheaf Notes backup.');
+  }
+  return data;
 }
 
 /** Merges a backup file into this device. An encrypted one needs its password, or the key derived from it. */
@@ -181,17 +197,7 @@ export async function importBackup(input: Blob, secret?: { password?: string; ke
     else throw new NeedsPassword();
   }
   if (file.size > MAX_RESTORE_BYTES) throw new Error('That backup is too large for this browser to restore.');
-  let data: BackupFile;
-  try {
-    data = JSON.parse(await file.text());
-  } catch {
-    throw new Error('That file is not valid JSON.');
-  }
-  const validNote = (n: Note) =>
-    typeof n?.id === 'string' && n.content?.type === 'doc' && Array.isArray(n.tags) && typeof n.updatedAt === 'number';
-  if (data?.format !== FORMAT || !Array.isArray(data.notes) || !data.notes.every(validNote)) {
-    throw new Error('That file is not a Sheaf Notes backup.');
-  }
+  const data = parseBackup(await file.text());
   const r = await mergeSnapshot({
     notes: data.notes,
     notebooks: data.notebooks,
@@ -207,9 +213,11 @@ export async function importBackup(input: Blob, secret?: { password?: string; ke
 }
 
 // File System Access API, Chromium desktop only. Its permission methods are missing from TypeScript's DOM types.
-type BackupHandle = FileSystemFileHandle & {
+interface Permissions {
   queryPermission(o: { mode: 'readwrite' }): Promise<PermissionState>;
   requestPermission(o: { mode: 'readwrite' }): Promise<PermissionState>;
+}
+type BackupHandle = FileSystemFileHandle & Permissions & {
   createWritable(): Promise<{ write(b: Blob): Promise<void>; close(): Promise<void> }>;
 };
 
@@ -288,25 +296,35 @@ function askForFilePassword(file: Blob, onResume: () => void) {
   });
 }
 
-let askedToResume = false;
+const askedToResume = new Set<string>();
 
 /** The handle, if this tab may write to it. After a reload the browser wants a click before granting that again. */
-async function backupHandle(onResume: () => void): Promise<BackupHandle | null> {
-  const handle = await getMeta<BackupHandle>('backupFile');
-  if (!handle) return null;
-  if ((await handle.queryPermission({ mode: 'readwrite' })) === 'granted') return handle;
-  if (!askedToResume) {
-    askedToResume = true;
+export async function allowedHandle<H extends FileSystemHandle>(handle: H, message: string, onResume: () => void): Promise<H | null> {
+  const permissions = handle as H & Permissions;
+  if ((await permissions.queryPermission({ mode: 'readwrite' })) === 'granted') return handle;
+  if (!askedToResume.has(message)) {
+    askedToResume.add(message);
     store.getState().showToast({
-      message: 'Auto-backup is paused until you allow access to the file again.',
+      message,
       sticky: true,
       action: {
         label: 'Resume',
-        run: () => void handle.requestPermission({ mode: 'readwrite' }).then((p) => p === 'granted' && onResume()),
+        run: () =>
+          void permissions.requestPermission({ mode: 'readwrite' }).then((p) => {
+            if (p !== 'granted') return;
+            // One toast shows at a time, so a message this one replaced has to be asked again.
+            askedToResume.clear();
+            onResume();
+          }),
       },
     });
   }
   return null;
+}
+
+async function backupHandle(onResume: () => void): Promise<BackupHandle | null> {
+  const handle = await getMeta<BackupHandle>('backupFile');
+  return handle ? allowedHandle(handle, 'Auto-backup is paused until you allow access to the file again.', onResume) : null;
 }
 
 /** Merges the file if another device changed it since this one last wrote it. */
