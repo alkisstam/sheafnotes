@@ -213,7 +213,7 @@ export async function importBackup(input: Blob, secret?: { password?: string; ke
 }
 
 // File System Access API, Chromium desktop only. Its permission methods are missing from TypeScript's DOM types.
-interface Permissions {
+export interface Permissions {
   queryPermission(o: { mode: 'readwrite' }): Promise<PermissionState>;
   requestPermission(o: { mode: 'readwrite' }): Promise<PermissionState>;
 }

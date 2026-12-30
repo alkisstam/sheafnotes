@@ -268,12 +268,17 @@ const withoutTime = (text: string) => text.replace(/"exportedAt":\d+,/, '');
 
 const RUN_STATE = ['folderSeen', 'folderHash', 'folderUnread'];
 
-async function use(handle: FileSystemDirectoryHandle, words: string) {
-  const folder = browserFolder(handle);
+/** Whether a folder is new to sync or already in use. Throws SyncError if it can't be used. */
+export async function usableFolder(folder: SyncFolder): Promise<'empty' | 'synced'> {
   const state = await inspectFolder(folder);
   if (state === 'online') throw new SyncError('The files in this folder are only online. Set the folder to stay on this device in your cloud app.');
   if (state === 'other') throw new SyncError('Choose an empty folder, or the one your other devices sync with.');
-  if (state === 'synced' && !(await wordsFit(folder, words))) throw new SyncError(NO_MATCH);
+  return state;
+}
+
+async function use(handle: FileSystemDirectoryHandle, words: string) {
+  const folder = browserFolder(handle);
+  if ((await usableFolder(folder)) === 'synced' && !(await wordsFit(folder, words))) throw new SyncError(NO_MATCH);
   session++;
   await db.transaction('rw', db.meta, async () => {
     await setMeta('folderHandle', handle);

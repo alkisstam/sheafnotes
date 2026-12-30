@@ -1,5 +1,5 @@
-import { MoreHorizontal } from 'lucide-react';
-import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { MoreHorizontal, X } from 'lucide-react';
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
 export interface MenuItem {
@@ -27,6 +27,37 @@ export function useModal(ref: RefObject<HTMLDialogElement | null>) {
       if (!(opener?.isContentEditable && matchMedia('(pointer: coarse)').matches)) opener?.focus({ preventScroll: true });
     };
   }, []);
+}
+
+export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useModal(ref);
+  return (
+    <dialog
+      ref={ref}
+      className="dialog"
+      aria-labelledby={id}
+      data-wide={wide}
+      onCancel={(e) => {
+        // Also reaches here from a dialog opened over this one, and from a file picker inside it.
+        if (e.target !== ref.current) return;
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
+    >
+      <div className="dialog-body">
+        <header>
+          <h2 id={id}>{title}</h2>
+          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><X size={16} /></button>
+        </header>
+        {children}
+      </div>
+    </dialog>
+  );
 }
 
 /** A small action menu that opens from a button and stays inside the viewport. */

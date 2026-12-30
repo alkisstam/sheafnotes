@@ -276,17 +276,19 @@ Decisions the tests don't settle:
 - Consumes: `folderSupported`, `browserFolder`, `inspectFolder`, `wordsFit`, `turnOnFolder`, `changeFolder`, `turnOffFolder`, `newWords`, `parseWords`, `syncNow`.
 - Produces: `<FolderSync />`, shown in the Sync section.
 
-- [ ] **Step 1: Off state.** Show **Use a folder** beside the server form when `folderSupported`. When it isn't, one hint line: "Folder sync needs the desktop app, or Chrome or Edge on a computer." Picking a folder leads to the three outcomes in the spec's table, or to the "only online" message from its results. While folder sync is on, a missing image says "This image has not arrived yet" (`src/editor/ImageBlock.tsx`). Cancelling the picker does nothing.
+- [x] **Step 1: Off state.** Show **Use a folder** beside the server form when `folderSupported`. When it isn't, one hint line: "Folder sync needs the desktop app, or Chrome or Edge on a computer." Picking a folder leads to the three outcomes in the spec's table, or to the "only online" message from its results. While folder sync is on, a missing image says "This image has not arrived yet" (`src/editor/ImageBlock.tsx`). Cancelling the picker does nothing.
 
-- [ ] **Step 2: Words.** The new-words dialog shows the numbered grid, warnings and buttons from the spec. Sync turns on only after **I've saved them**; closing the dialog leaves it off. The enter-words dialog has one text area, with the two error messages from the spec for a typo and for words that don't fit.
+- [x] **Step 2: Words.** The new-words dialog shows the numbered grid, warnings and buttons from the spec. Sync turns on only after **I've saved them**; closing the dialog leaves it off. The enter-words dialog has one text area, with the two error messages from the spec for a typo and for words that don't fit.
 
-- [ ] **Step 3: On state.** Folder name, last sync time, **Sync now**, **Add a device** (words plus QR code of `{"words":"…"}` through the existing `qrcode` import), **Change folder** and **Turn off**. **Change folder** is how a missing folder is chosen again without typing the words. When `folderUnread` is above 0: "1 file can't be read yet." or "N files can't be read yet." Hide the server form while folder sync is on, and **Use a folder** while server sync is on.
+- [x] **Step 3: On state.** Folder name, last sync time, **Sync now**, **Add a device** (words plus QR code of `{"words":"…"}` through the existing `qrcode` import), **Change folder** and **Turn off**. **Change folder** is how a missing folder is chosen again without typing the words. When `folderUnread` is above 0: "1 file can't be read yet." or "N files can't be read yet." Hide the server form while folder sync is on, and **Use a folder** while server sync is on.
 
-- [ ] **Step 4: Check it** with `npm run dev` in Chrome: start in an empty folder, join from a second browser profile, try a wrong word, words of another folder, a folder with other files in it, and a reload followed by **Resume**. Check keyboard use, focus return, both themes and a 375 px wide window. In Firefox, only the hint line shows.
+- [x] **Step 4: Check it** with `npm run dev` in Chrome: start in an empty folder, join from a second browser profile, try a wrong word, words of another folder, a folder with other files in it, and a reload followed by **Resume**. Check keyboard use, focus return, both themes and a 375 px wide window. In Firefox, only the hint line shows.
 
-- [ ] **Step 5: Run** `npm test && npm run build`. Expected: PASS.
+  Checked in Chromium with a stand-in for the folder picker, over real browser folders. The system picker, a real permission prompt, the desktop app and Firefox itself are left for Task 7.
 
-- [ ] **Step 6: Commit** `Add folder sync to Settings`
+- [x] **Step 5: Run** `npm test && npm run build`. Expected: PASS.
+
+- [x] **Step 6: Commit** `Add folder sync to Settings`
 
 ---
 
